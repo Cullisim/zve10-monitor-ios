@@ -124,6 +124,6 @@ struct PhotoReviewFlash: View {
         }
         .onChange(of: viewModel.filterSettings) { _, _ in isVisible = false }
         .onChange(of: viewModel.isCapturingPhoto) { _, capturing in if capturing { isVisible = false } }
-        .onDisappear { hideTask?.cancel() }
+        .onDisappear { hideTask?.cancel(); isVisible = false }
     }
 }
