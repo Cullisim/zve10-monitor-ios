@@ -1,10 +1,7 @@
 {
-  "version": 1,
-  "source": "Lightframes",
-  "sourceURL": "https://www.lightframes.si/free-presets-luts",
-  "sourceRepository": "https://github.com/joancomadran/lightframes",
-  "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
-  "license": "CC0-1.0",
+  "version": 2,
+  "source": "Lightframes + Fuji Recipe Converter",
+  "license": "Per-entry: CC0-1.0 or MIT",
   "inputColorSpace": "sRGB",
   "inputType": "Normal JPEG / display-referred RGB; not S-Log",
   "dimension": 33,
@@ -13,49 +10,217 @@
       "preset": "ember",
       "title": "暖肤人像",
       "filename": "ember-portrait.cube",
-      "sha256": "b5237b012e43bc96e5fdaf5ecd85ba1f838bb5f595350745ea711af612adf046"
+      "sha256": "b5237b012e43bc96e5fdaf5ecd85ba1f838bb5f595350745ea711af612adf046",
+      "sourceID": "lightframes",
+      "sourceURL": "https://www.lightframes.si/free-presets-luts",
+      "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
+      "license": "CC0-1.0",
+      "approximation": false
     },
     {
       "preset": "golden",
       "title": "日落暖阳",
       "filename": "golden-hour-glow.cube",
-      "sha256": "a8ca1ef221b6dc45927ea805467b6ca17ff574b5252d20d67c845a1b3aeada4a"
+      "sha256": "a8ca1ef221b6dc45927ea805467b6ca17ff574b5252d20d67c845a1b3aeada4a",
+      "sourceID": "lightframes",
+      "sourceURL": "https://www.lightframes.si/free-presets-luts",
+      "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
+      "license": "CC0-1.0",
+      "approximation": false
     },
     {
       "preset": "rose",
       "title": "玫瑰胶片",
       "filename": "rose-fade.cube",
-      "sha256": "73c87fd75e2e07539edc753496e775a9a12f19881b7eb70b7f46ac0cc889ab81"
+      "sha256": "73c87fd75e2e07539edc753496e775a9a12f19881b7eb70b7f46ac0cc889ab81",
+      "sourceID": "lightframes",
+      "sourceURL": "https://www.lightframes.si/free-presets-luts",
+      "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
+      "license": "CC0-1.0",
+      "approximation": false
     },
     {
       "preset": "coastal",
       "title": "海岸清透",
       "filename": "coastal-mist.cube",
-      "sha256": "75ff23e28ac854697df34a0fe131f8165f7d1f877d3a18dcb67c6380bd4e36f5"
+      "sha256": "75ff23e28ac854697df34a0fe131f8165f7d1f877d3a18dcb67c6380bd4e36f5",
+      "sourceID": "lightframes",
+      "sourceURL": "https://www.lightframes.si/free-presets-luts",
+      "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
+      "license": "CC0-1.0",
+      "approximation": false
     },
     {
       "preset": "sage",
       "title": "森系柔绿",
       "filename": "sage-garden.cube",
-      "sha256": "8c18da8be8ab006505f780a183aaef8b89ca575b24fd6f7848a345eab5e88220"
+      "sha256": "8c18da8be8ab006505f780a183aaef8b89ca575b24fd6f7848a345eab5e88220",
+      "sourceID": "lightframes",
+      "sourceURL": "https://www.lightframes.si/free-presets-luts",
+      "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
+      "license": "CC0-1.0",
+      "approximation": false
     },
     {
       "preset": "midnight",
       "title": "都市夜景",
       "filename": "midnight-city.cube",
-      "sha256": "68b552060a64c36dec85a94ef439c1ddfb4c5fa297d623090a7d35cd60a454de"
+      "sha256": "68b552060a64c36dec85a94ef439c1ddfb4c5fa297d623090a7d35cd60a454de",
+      "sourceID": "lightframes",
+      "sourceURL": "https://www.lightframes.si/free-presets-luts",
+      "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
+      "license": "CC0-1.0",
+      "approximation": false
     },
     {
       "preset": "silver",
       "title": "银雨冷调",
       "filename": "silver-rain.cube",
-      "sha256": "8f91c68997b60f38f0fc17c14d1935075fd5bbf4516ab57f5f3d5ab26b9a921b"
+      "sha256": "8f91c68997b60f38f0fc17c14d1935075fd5bbf4516ab57f5f3d5ab26b9a921b",
+      "sourceID": "lightframes",
+      "sourceURL": "https://www.lightframes.si/free-presets-luts",
+      "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
+      "license": "CC0-1.0",
+      "approximation": false
     },
     {
       "preset": "ink",
       "title": "墨影黑白",
       "filename": "ink-stone.cube",
-      "sha256": "a8b814cead4d049311af8113bd53752449f5b9534acb3f12722806430ea05265"
+      "sha256": "a8b814cead4d049311af8113bd53752449f5b9534acb3f12722806430ea05265",
+      "sourceID": "lightframes",
+      "sourceURL": "https://www.lightframes.si/free-presets-luts",
+      "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
+      "license": "CC0-1.0",
+      "approximation": false
+    },
+    {
+      "preset": "fujiChrome",
+      "title": "经典正片",
+      "filename": "fuji-classic-chrome-jpeg.cube",
+      "sha256": "068935cad0be962b14b397d0cb9ca52c9e01db2656fed01b3bae2ac7dce1059f",
+      "sourceID": "fujiRecipeConverter",
+      "sourceURL": "https://github.com/sadziu/Fuji-Recipe-Converter",
+      "sourceCommit": "a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07",
+      "license": "MIT",
+      "approximation": true,
+      "adaptation": {
+        "input": "normal sRGB JPEG",
+        "filmSimulation": "classic-chrome",
+        "bakedStrength": 0.9
+      }
+    },
+    {
+      "preset": "fujiNegative",
+      "title": "经典负片",
+      "filename": "fuji-classic-neg-jpeg.cube",
+      "sha256": "15f1b8225c9a38b25cb21fedd73184a391287e8c2bf1622797fe24b2507ef90e",
+      "sourceID": "fujiRecipeConverter",
+      "sourceURL": "https://github.com/sadziu/Fuji-Recipe-Converter",
+      "sourceCommit": "a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07",
+      "license": "MIT",
+      "approximation": true,
+      "adaptation": {
+        "input": "normal sRGB JPEG",
+        "filmSimulation": "classic-neg",
+        "bakedStrength": 0.85
+      }
+    },
+    {
+      "preset": "fujiNostalgic",
+      "title": "怀旧负片",
+      "filename": "fuji-nostalgic-neg-jpeg.cube",
+      "sha256": "e54e36902d9bb44761b5e46477c3dec31979cd359e54707e36d0730d679eedc7",
+      "sourceID": "fujiRecipeConverter",
+      "sourceURL": "https://github.com/sadziu/Fuji-Recipe-Converter",
+      "sourceCommit": "a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07",
+      "license": "MIT",
+      "approximation": true,
+      "adaptation": {
+        "input": "normal sRGB JPEG",
+        "filmSimulation": "nostalgic-neg",
+        "bakedStrength": 0.9
+      }
+    },
+    {
+      "preset": "fujiAstia",
+      "title": "柔和人像",
+      "filename": "fuji-astia-jpeg.cube",
+      "sha256": "ddc5d46483879c8942bdbd85bee6dd67f385b012b536945bf23d2187278b59a8",
+      "sourceID": "fujiRecipeConverter",
+      "sourceURL": "https://github.com/sadziu/Fuji-Recipe-Converter",
+      "sourceCommit": "a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07",
+      "license": "MIT",
+      "approximation": true,
+      "adaptation": {
+        "input": "normal sRGB JPEG",
+        "filmSimulation": "astia",
+        "bakedStrength": 1
+      }
+    },
+    {
+      "preset": "fujiProNeg",
+      "title": "标准负片",
+      "filename": "fuji-pro-neg-std-jpeg.cube",
+      "sha256": "d90bc880994a03f1ad037753943f51e2e9992a86cb044ab00c59aa217770b6ec",
+      "sourceID": "fujiRecipeConverter",
+      "sourceURL": "https://github.com/sadziu/Fuji-Recipe-Converter",
+      "sourceCommit": "a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07",
+      "license": "MIT",
+      "approximation": true,
+      "adaptation": {
+        "input": "normal sRGB JPEG",
+        "filmSimulation": "pro-neg-std",
+        "bakedStrength": 1
+      }
+    },
+    {
+      "preset": "fujiVelvia",
+      "title": "鲜艳风景",
+      "filename": "fuji-velvia-jpeg.cube",
+      "sha256": "ce5dbb9f6e3f557f28d9c9ab2322d86ad0fc86a515b7f158eece841face4562a",
+      "sourceID": "fujiRecipeConverter",
+      "sourceURL": "https://github.com/sadziu/Fuji-Recipe-Converter",
+      "sourceCommit": "a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07",
+      "license": "MIT",
+      "approximation": true,
+      "adaptation": {
+        "input": "normal sRGB JPEG",
+        "filmSimulation": "velvia",
+        "bakedStrength": 0.8
+      }
+    },
+    {
+      "preset": "fujiEterna",
+      "title": "电影柔调",
+      "filename": "fuji-eterna-jpeg.cube",
+      "sha256": "5f6bf3eaf141102c53766795d2945c7a02d4e88674176c8ab4d33ab96a6a7862",
+      "sourceID": "fujiRecipeConverter",
+      "sourceURL": "https://github.com/sadziu/Fuji-Recipe-Converter",
+      "sourceCommit": "a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07",
+      "license": "MIT",
+      "approximation": true,
+      "adaptation": {
+        "input": "normal sRGB JPEG",
+        "filmSimulation": "eterna",
+        "bakedStrength": 1
+      }
+    },
+    {
+      "preset": "fujiAcros",
+      "title": "质感黑白",
+      "filename": "fuji-acros-jpeg.cube",
+      "sha256": "386f26f02c078ff6f09ff0155f75037581b2537a1273b75e38595e638c61cfa4",
+      "sourceID": "fujiRecipeConverter",
+      "sourceURL": "https://github.com/sadziu/Fuji-Recipe-Converter",
+      "sourceCommit": "a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07",
+      "license": "MIT",
+      "approximation": true,
+      "adaptation": {
+        "input": "normal sRGB JPEG",
+        "filmSimulation": "acros",
+        "bakedStrength": 1
+      }
     }
   ]
 }

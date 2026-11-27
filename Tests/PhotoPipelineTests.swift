@@ -167,8 +167,9 @@ struct PhotoPipelineTests {
         let source = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent("Resources/PhotoLooks.bundle")
         let library = try BundledLUTLibrary.load(from: source)
-        try check(library.count == 8 && library.values.allSatisfy { $0.dimension == 33 }, "all eight 33-point JPEG LUTs load")
-        try check(Set(library.values.map(\.rgba)).count == 8, "bundled looks contain different transforms")
+        try check(library.count == 16 && library.values.allSatisfy { $0.dimension == 33 }, "all sixteen 33-point JPEG LUTs load")
+        try check(library.keys.filter(\.isFujiApproximation).count == 8, "eight Fuji approximations are bundled")
+        try check(Set(library.values.map(\.rgba)).count == library.count, "bundled looks contain different transforms")
         let grouped = Set(FilterCategory.allCases.flatMap(\.presets))
         try check(grouped == Set(FilterPreset.allCases), "every preset is reachable from a filter category")
 
@@ -180,8 +181,50 @@ struct PhotoPipelineTests {
         changed.append(contentsOf: [10, 35, 32, 120])
         try changed.write(to: target)
         try reject("modified bundled LUT checksum") { _ = try BundledLUTLibrary.load(from: copy) }
-        print("PASS: eight distinct bundled LUTs, category coverage, and corrupt-resource rejection")
+        try Data(contentsOf: source.appendingPathComponent("ember-portrait.cube")).write(to: target)
+        let manifest = copy.appendingPathComponent("Catalog.json")
+        var catalog = try JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as! [String: Any]
+        var entries = catalog["looks"] as! [[String: Any]]
+        let index = entries.firstIndex { $0["preset"] as? String == "fujiChrome" }!
+        entries[index]["license"] = "CC0-1.0"
+        catalog["looks"] = entries
+        try JSONSerialization.data(withJSONObject: catalog).write(to: manifest)
+        try reject("MIT look incorrectly labelled as CC0") { _ = try BundledLUTLibrary.load(from: copy) }
+        print("PASS: 16 distinct bundled LUTs, eight Fuji approximations, category coverage, integrity and provenance checks")
         return library
+    }
+
+    struct FujiReference: Decodable {
+        let preset: FilterPreset
+        let input: [CGFloat]
+        let output: [Double]
+    }
+
+    static func testFujiReferenceColors(_ library: [FilterPreset: CubeLUT]) throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Resources/PhotoLooks.bundle/FujiReferencePixels.json")
+        let samples = try JSONDecoder().decode([FujiReference].self, from: Data(contentsOf: file))
+        try check(samples.count == 72 && Set(samples.map(\.preset)).count == 8, "upstream reference palette covers all eight Fuji looks")
+        let context = CIContext(options: [.workingColorSpace: FilterEngine.colorSpace])
+        for sample in samples {
+            let color = CIColor(red: sample.input[0], green: sample.input[1], blue: sample.input[2], alpha: 1,
+                                colorSpace: FilterEngine.colorSpace)!
+            let source = CIImage(color: color).cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1))
+            let result = try FilterEngine.apply(FilterSettings(preset: sample.preset), lut: library[sample.preset], to: source)
+            var pixel: [UInt8] = [0, 0, 0, 0]
+            context.render(result, toBitmap: &pixel, rowBytes: 4, bounds: result.extent,
+                           format: .RGBA8, colorSpace: FilterEngine.colorSpace)
+            for channel in 0..<3 {
+                let expected = Int((sample.output[channel] * 255).rounded())
+                try check(abs(Int(pixel[channel]) - expected) <= 2,
+                          "\(sample.preset.rawValue) channel \(channel) differs from the independent source-engine reference")
+            }
+            if sample.preset == .fujiAcros {
+                try check(abs(Int(pixel[0]) - Int(pixel[1])) <= 1 && abs(Int(pixel[1]) - Int(pixel[2])) <= 1,
+                          "ACROS approximation is monochrome at full strength")
+            }
+        }
+        print("PASS: Core Image matches all 72 source-engine reference colours; ACROS stays monochrome")
     }
 
     static func testPreviewConsistency(_ processor: ImageProcessingService, library: [FilterPreset: CubeLUT]) async throws {
@@ -192,7 +235,7 @@ struct PhotoPipelineTests {
             try check(thumbnails.count == FilterPreset.allCases.count && thumbnails.values.allSatisfy { max($0.image.width, $0.image.height) <= 160 },
                       "live filter strip renders every preset at a bounded thumbnail size")
             let bundledPixels = library.keys.compactMap { thumbnails[$0] }.map { Data(pixels($0.image)) }
-            try check(Set(bundledPixels).count == 8, "each built-in thumbnail uses its own LUT instead of the selected/custom LUT")
+            try check(Set(bundledPixels).count == library.count, "each built-in thumbnail uses its own LUT instead of the selected/custom LUT")
             for preset in FilterPreset.allCases {
                 var futureSettings = FilterSettings(preset: preset, intensity: 0.7, exposure: 0.25)
                 let cube = preset == .custom ? invert : library[preset]
@@ -223,7 +266,11 @@ struct PhotoPipelineTests {
                     try check(retainedLUT == cube.rgba, "capture freezes the exact LUT bytes for future reference")
                 }
                 if preset.bundledFilename != nil {
-                    try check(record["lutLicense"] as? String == "CC0-1.0" && record["bundledLUTFile"] as? String == preset.bundledFilename,
+                    try check(record["lutLicense"] as? String == preset.bundledSource?.license
+                              && record["lutSource"] as? String == preset.bundledSource?.url
+                              && record["lutSourceCommit"] as? String == preset.bundledSource?.commit
+                              && record["lutApproximation"] as? Bool == preset.isFujiApproximation
+                              && record["bundledLUTFile"] as? String == preset.bundledFilename,
                               "bundled LUT source and identity are recorded with the export")
                 }
             }
@@ -236,13 +283,14 @@ struct PhotoPipelineTests {
         try testLUT()
         try testSaveTracking()
         let library = try testBundledLUTs()
+        try testFujiReferenceColors(library)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ZVE10-pipeline-tests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let processor = ImageProcessingService(documents: folder)
         try await testPreviewConsistency(processor, library: library)
         let source = try jpeg(width: 6000, height: 4000)
-        let photo = try await processor.processPhoto(source, filename: "DSC00001.JPG", settings: FilterSettings(preset: .ember), lut: library[.ember],
+        let photo = try await processor.processPhoto(source, filename: "DSC00001.JPG", settings: FilterSettings(preset: .fujiAstia), lut: library[.fujiAstia],
                                                     expectedWidth: 6000, expectedHeight: 4000)
         try check(photo.width == 6000 && photo.height == 4000, "24 MP export must not use preview/screen size")
         let retainedOriginal = try Data(contentsOf: photo.originalURL)

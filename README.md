@@ -8,6 +8,7 @@ An experimental full-screen monitor based on [sohtamei/CrCmd.DPCC.ios](https://g
 - Closing the monitor restores the previous interface orientation.
 - Reuses the existing USB/PTP camera session.
 - Live filters (original, warm, clear, fade, process, noir), strength/exposure adjustment, and importing standard 2–64 point 3D `.cube` LUTs.
+- Version 1.6 adds a dedicated **富士风格** group with eight sRGB JPEG approximations inspired by Classic Chrome, Classic Neg., Nostalgic Neg., ASTIA, PRO Neg. Std, Velvia, ETERNA, and ACROS.
 - Version 1.5 bundles eight 33-point creative LUTs for normal JPEGs, grouped by portrait, landscape, and film/night scenes, plus a generated chibi photographer icon. The existing basic filters and custom `.cube` import remain available.
 - Version 1.4 puts live filter thumbnails directly on the monitor. Connect to start live view, tap a look, then shoot; advanced controls stay collapsed.
 - The App shutter waits for the selected look to appear, then freezes its recipe and displayed frame for that photo. The review screen compares the lossless capture-preview reference, exported JPEG, and original.
@@ -26,6 +27,40 @@ GitHub Actions runs native Core Image tests on macOS before the iPhone build, in
 
 See [Windows build, signing and device-test instructions](WINDOWS-TESTING.md). The App Store link below installs the original upstream app, without these local modifications.
 
+## Fuji-style JPEG approximations (1.6)
+
+Eight additional 33-point LUTs are generated from the **MIT-licensed** independent
+colour engine and hand-tuned simulation parameters in
+[sadziu/Fuji-Recipe-Converter](https://github.com/sadziu/Fuji-Recipe-Converter),
+pinned to `a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07`. This source is intended for
+normal display-referred sRGB / Rec.709 input. Its approximations are not measured
+Fujifilm camera profiles. See [reproduction instructions and JPEG adaptations](Tools/README.md).
+
+| App title | Inspiration | Suggested scene |
+| --- | --- | --- |
+| 经典正片 | Classic Chrome | Muted documentary / street colour |
+| 经典负片 | Classic Neg. | Deeper shadows and cooler greens |
+| 怀旧负片 | Nostalgic Neg. | Warm highlights and nostalgic portraits |
+| 柔和人像 | ASTIA | Gentle contrast and natural-light portraits |
+| 标准负片 | PRO Neg. Std | Lower contrast, subdued portrait colour |
+| 鲜艳风景 | Velvia | Vivid blue/green landscapes |
+| 电影柔调 | ETERNA | Soft highlights, subdued cinema colour |
+| 质感黑白 | ACROS | Monochrome tone, without added grain |
+
+Use the ZV-E10's normal/default JPEG style and picture profile off. White balance
+is retained from the input; no absolute WB or WB shift is baked into these looks.
+The strongest colour/contrast looks are attenuated for already-developed JPEGs.
+These adaptations are aesthetic starting points, without ZV-E10/Fujifilm paired
+calibration. The same frozen LUT bytes and App strength/exposure settings render
+preview and full-resolution export; automatic receive/save remains available.
+
+The bundle now contains **16 LUTs / 23 selectable presets**. Catalog checks enforce
+the correct MIT or CC0 source per entry, and exports record the actual source,
+license, commit and approximation status. GitHub Actions checks reproducibility,
+72 reference colours against Core Image, every preset's preview/export colours
+for sRGB and Adobe RGB, frozen capture data, and 6000×4000 JPEG output using the
+new portrait look. The exact MIT notice ships inside the App.
+
 ## Bundled JPEG looks (1.5)
 
 The eight unmodified LUTs are from [Lightframes](https://www.lightframes.si/free-presets-luts), explicitly released under **CC0-1.0** in the [upstream pack notice](https://github.com/joancomadran/lightframes/blob/7667dfcc1609934e743259f84295b47de99497f1/public/downloads/free-presets-pack/README.txt). Source commit, SHA-256 hashes, and license notices ship in `Resources/PhotoLooks.bundle`. Each file is checked against the catalog before loading; missing/corrupt looks are unavailable and produce an error rather than silently applying another LUT.
@@ -41,7 +76,7 @@ The eight unmodified LUTs are from [Lightframes](https://www.lightframes.si/free
 | 银雨冷调 | Silver Rain | Cool, low-saturation rainy scenes |
 | 墨影黑白 | Ink Stone | High-contrast monochrome street scenes |
 
-These are creative **display-referred sRGB** looks selected for the ZV-E10 normal-JPEG workflow, not Sony official LUTs, camera calibration, or S-Log2/S-Log3 input conversions. Start with the camera's normal/default photo style and picture profile off; use a fixed white balance for comparisons. The same captured LUT bytes, intensity, exposure, and sRGB output are used for live preview and export. Differences between the actual camera live-view stream and its JPEG still require device testing. The photo reference previously offered by the user is not included in the project.
+These are creative **display-referred sRGB** looks selected for the ZV-E10 normal-JPEG workflow, not Sony official LUTs, camera calibration, or S-Log2/S-Log3 input conversions. Start with the camera's normal/default photo style and picture profile off; use a fixed white balance for comparisons. The same captured LUT bytes, intensity, exposure, and sRGB output are used for live preview and export. Differences between the actual camera live-view stream and its JPEG still require device testing.
 
 Native tests cover all 15 presets with both sRGB and Adobe RGB inputs, distinguish the bundled thumbnail transforms, reject resource tampering, preserve the capture LUT bytes, and export a 6000×4000 JPEG with the bundled portrait LUT. The compiled app is also checked for all eight LUT files and license notices. `Design/photographer-icon-source.png` is the generated source; the AppIcon asset is an opaque 1024×1024 PNG.
 

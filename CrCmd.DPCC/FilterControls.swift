@@ -94,8 +94,11 @@ struct FilterControls: View {
                             Text(preset.lookDescription).foregroundStyle(.secondary)
                         }
                     }
-                    Text("8 款 33 阶创意 LUT 来自 Lightframes，CC0-1.0。中文名及分类由本 App 整理；适用于显示色彩，不含 Sony S-Log 技术转换。")
-                    Link("查看 Lightframes 来源与授权", destination: URL(string: BundledLUTLibrary.sourceURL)!)
+                    Text("富士风格为基于 Fuji Recipe Converter（MIT）的 8 款独立近似，按普通 JPEG 减轻部分反差与饱和度，不重复设置白平衡，不额外添加颗粒。首版未经 ZV-E10／富士配对实拍标定。")
+                    Text("另外 8 款创意 LUT 来自 Lightframes（CC0-1.0）。适用于普通 JPEG；预览和成片使用相同 LUT。")
+                    ForEach(BundledLUTSource.allCases, id: \.rawValue) { source in
+                        Link("\(source.title) · \(source.license)", destination: URL(string: source.url)!)
+                    }
                 }.font(.caption).padding(.top, 8)
             }
         }

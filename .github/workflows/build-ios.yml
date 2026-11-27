@@ -9,6 +9,8 @@ on:
       - 'Tests/**'
       - 'Config/**'
       - 'Resources/**'
+      - 'Tools/**'
+      - '.gitattributes'
       - '.github/workflows/build-ios.yml'
   workflow_dispatch:
 
@@ -30,6 +32,9 @@ jobs:
 
       - name: Show Xcode version
         run: xcodebuild -version
+
+      - name: Verify reproducible Fuji-style JPEG looks
+        run: node Tools/build-fuji-luts.cjs --check
 
       - name: Test original-photo and filter pipeline
         run: |
@@ -73,16 +78,21 @@ jobs:
           assert info.get("UIFileSharingEnabled") is True and info.get("LSSupportsOpeningDocumentsInPlace") is True, "Photo exports must be available in Files"
           bundle = app / "PhotoLooks.bundle"
           catalog = json.loads((bundle / "Catalog.json").read_text())
-          assert catalog["license"] == "CC0-1.0" and len(catalog["looks"]) == 8
+          assert catalog["version"] == 2 and len(catalog["looks"]) == 16
+          fuji = [look for look in catalog["looks"] if look["sourceID"] == "fujiRecipeConverter"]
+          assert len(fuji) == 8 and all(look["license"] == "MIT" and look["approximation"] for look in fuji)
+          assert all(look["license"] == "CC0-1.0" for look in catalog["looks"] if look["sourceID"] == "lightframes")
           for look in catalog["looks"]:
               assert hashlib.sha256((bundle / look["filename"]).read_bytes()).hexdigest() == look["sha256"]
           assert (bundle / "LICENSE.txt").is_file() and (bundle / "UPSTREAM-README.txt").is_file()
+          assert (bundle / "FUJI-RECIPE-CONVERTER-LICENSE.txt").read_bytes() == pathlib.Path("Tools/Vendor/FujiRecipeConverter/LICENSE").read_bytes()
+          assert (bundle / "FujiRecipes.json").is_file()
           icon = pathlib.Path("CrCmd.DPCC/Assets.xcassets/AppIcon.appiconset/icon.png").read_bytes()
           assert icon[:8] == b"\x89PNG\r\n\x1a\n"
           width, height, depth, color = struct.unpack(">IIBB", icon[16:26])
           assert (width, height, depth, color) == (1024, 1024, 8, 2), "App icon must be opaque RGB 1024 square"
-          assert info["CFBundleShortVersionString"] == "1.5" and info["CFBundleVersion"] == "5"
-          print("Verified app metadata, icon, and all 8 bundled CC0 LUTs:", info["CFBundleShortVersionString"])
+          assert info["CFBundleShortVersionString"] == "1.6" and info["CFBundleVersion"] == "6"
+          print("Verified app metadata, icon, and 16 bundled LUTs including 8 Fuji approximations:", info["CFBundleShortVersionString"])
           PY
 
       - name: Package unsigned IPA

@@ -5,7 +5,7 @@ struct LiveFilterPicker: View {
     @ObservedObject var viewModel: CameraViewModel
     var compact = false
     var showsStrength = true
-    @State private var category = FilterCategory.builtIn
+    @State private var category = FilterCategory.fuji
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -34,6 +34,9 @@ struct LiveFilterPicker: View {
                         proxy.scrollTo(viewModel.filterSettings.preset, anchor: .center)
                     }
                 }
+            }
+            if category == .fuji, !compact {
+                Text("普通 JPEG 的富士风格近似").font(.caption2).foregroundStyle(.secondary)
             }
             if showsStrength {
                 HStack(spacing: 10) {

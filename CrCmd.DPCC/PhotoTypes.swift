@@ -4,6 +4,7 @@ import CoreGraphics
 nonisolated enum FilterPreset: String, CaseIterable, Identifiable, Codable, Sendable {
     case original, warm, clear, film, cinema, mono, custom
     case coastal, golden, ink, sage, rose, midnight, ember, silver
+    case fujiChrome, fujiNegative, fujiNostalgic, fujiAstia, fujiProNeg, fujiVelvia, fujiEterna, fujiAcros
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -22,6 +23,14 @@ nonisolated enum FilterPreset: String, CaseIterable, Identifiable, Codable, Send
         case .midnight: "都市夜景"
         case .ember: "暖肤人像"
         case .silver: "银雨冷调"
+        case .fujiChrome: "经典正片"
+        case .fujiNegative: "经典负片"
+        case .fujiNostalgic: "怀旧负片"
+        case .fujiAstia: "柔和人像"
+        case .fujiProNeg: "标准负片"
+        case .fujiVelvia: "鲜艳风景"
+        case .fujiEterna: "电影柔调"
+        case .fujiAcros: "质感黑白"
         }
     }
 
@@ -35,11 +44,29 @@ nonisolated enum FilterPreset: String, CaseIterable, Identifiable, Codable, Send
         case .midnight: "midnight-city.cube"
         case .ember: "ember-portrait.cube"
         case .silver: "silver-rain.cube"
+        case .fujiChrome: "fuji-classic-chrome-jpeg.cube"
+        case .fujiNegative: "fuji-classic-neg-jpeg.cube"
+        case .fujiNostalgic: "fuji-nostalgic-neg-jpeg.cube"
+        case .fujiAstia: "fuji-astia-jpeg.cube"
+        case .fujiProNeg: "fuji-pro-neg-std-jpeg.cube"
+        case .fujiVelvia: "fuji-velvia-jpeg.cube"
+        case .fujiEterna: "fuji-eterna-jpeg.cube"
+        case .fujiAcros: "fuji-acros-jpeg.cube"
         default: nil
         }
     }
 
     var usesLUT: Bool { self == .custom || bundledFilename != nil }
+    var isFujiApproximation: Bool {
+        switch self {
+        case .fujiChrome, .fujiNegative, .fujiNostalgic, .fujiAstia, .fujiProNeg, .fujiVelvia, .fujiEterna, .fujiAcros: true
+        default: false
+        }
+    }
+    var bundledSource: BundledLUTSource? {
+        guard bundledFilename != nil else { return nil }
+        return isFujiApproximation ? .fujiRecipeConverter : .lightframes
+    }
 
     var lookDescription: String {
         switch self {
@@ -51,20 +78,30 @@ nonisolated enum FilterPreset: String, CaseIterable, Identifiable, Codable, Send
         case .midnight: "青色暗部、暖色灯光，适合城市夜景"
         case .ember: "暖肤色与浓郁红色，适合人像"
         case .silver: "冷调、低饱和，适合阴雨与雪景"
+        case .fujiChrome: "Classic Chrome 风格近似；低饱和、深蓝调，适合纪实与街拍"
+        case .fujiNegative: "Classic Neg. 风格近似；较深暗部与冷绿，适合街头和日常"
+        case .fujiNostalgic: "Nostalgic Neg. 风格近似；暖金高光，适合怀旧人像"
+        case .fujiAstia: "ASTIA 风格近似；柔和反差与肤色，适合自然光人像"
+        case .fujiProNeg: "PRO Neg. Std 风格近似；柔反差、低饱和，适合人像"
+        case .fujiVelvia: "Velvia 风格近似；鲜艳蓝绿与较强反差，适合风景"
+        case .fujiEterna: "ETERNA 风格近似；柔和高光与低饱和，适合电影感"
+        case .fujiAcros: "ACROS 风格近似；有层次的黑白反差，不额外添加颗粒"
         default: title
         }
     }
 }
 
 nonisolated enum FilterCategory: String, CaseIterable, Identifiable {
+    case fuji = "富士风格"
     case builtIn = "内置 LUT", portrait = "人像", landscape = "风景", filmNight = "胶片 / 夜景", basic = "基础 / 导入"
     var id: String { rawValue }
     var presets: [FilterPreset] {
         switch self {
+        case .fuji: [.original, .fujiChrome, .fujiNegative, .fujiNostalgic, .fujiAstia, .fujiProNeg, .fujiVelvia, .fujiEterna, .fujiAcros]
         case .builtIn: [.original, .ember, .golden, .rose, .coastal, .sage, .midnight, .silver, .ink]
-        case .portrait: [.original, .ember, .golden, .rose]
-        case .landscape: [.original, .coastal, .sage, .silver, .golden]
-        case .filmNight: [.original, .rose, .midnight, .ink, .film, .cinema]
+        case .portrait: [.original, .fujiAstia, .fujiProNeg, .fujiNostalgic, .ember, .golden, .rose]
+        case .landscape: [.original, .fujiVelvia, .fujiChrome, .coastal, .sage, .silver, .golden]
+        case .filmNight: [.original, .fujiChrome, .fujiNegative, .fujiEterna, .fujiAcros, .rose, .midnight, .ink, .film, .cinema]
         case .basic: [.original, .warm, .clear, .film, .cinema, .mono, .custom]
         }
     }

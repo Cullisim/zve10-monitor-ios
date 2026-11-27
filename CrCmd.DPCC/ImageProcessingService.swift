@@ -26,7 +26,8 @@ nonisolated enum FilterEngine {
             case .film: processed = try run("CIPhotoEffectFade", source)
             case .cinema: processed = try run("CIPhotoEffectProcess", source)
             case .mono: processed = try run("CIPhotoEffectNoir", source)
-            case .custom, .coastal, .golden, .ink, .sage, .rose, .midnight, .ember, .silver:
+            case .custom, .coastal, .golden, .ink, .sage, .rose, .midnight, .ember, .silver,
+                 .fujiChrome, .fujiNegative, .fujiNostalgic, .fujiAstia, .fujiProNeg, .fujiVelvia, .fujiEterna, .fujiAcros:
                 guard let lut else { throw PhotoPipelineError.message("所选 LUT 尚未加载，请稍后重试或重新导入") }
                 let scales = zip(lut.domainMin, lut.domainMax).map { CGFloat(1 / ($0.1 - $0.0)) }
                 let normalized = try run("CIColorMatrix", source, [
@@ -227,8 +228,12 @@ actor ImageProcessingService {
             recipe["lutDomainMax"] = lut.domainMax
             if let filename = settings.preset.bundledFilename {
                 recipe["bundledLUTFile"] = filename
-                recipe["lutSource"] = BundledLUTLibrary.sourceURL
-                recipe["lutLicense"] = BundledLUTLibrary.license
+                if let source = settings.preset.bundledSource {
+                    recipe["lutSource"] = source.url
+                    recipe["lutLicense"] = source.license
+                    recipe["lutSourceCommit"] = source.commit
+                }
+                recipe["lutApproximation"] = settings.preset.isFujiApproximation
             }
         }
         try JSONSerialization.data(withJSONObject: recipe, options: [.prettyPrinted, .sortedKeys]).write(to: recipeURL, options: .atomic)

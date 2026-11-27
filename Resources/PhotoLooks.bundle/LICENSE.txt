@@ -10,3 +10,17 @@ Eight original .cube files are redistributed unchanged.
 Chinese titles and in-app grouping are additions by this app.
 These creative sRGB LUTs are not Sony official LUTs or S-Log conversions.
 The upstream license notice is preserved in UPSTREAM-README.txt.
+
+Eight additional Fuji-style JPEG approximations are generated from:
+https://github.com/sadziu/Fuji-Recipe-Converter
+Pinned source commit: a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07
+Copyright (c) 2026 Sadziu and contributors
+License: MIT. Full notice: FUJI-RECIPE-CONVERTER-LICENSE.txt
+
+The generator and exact source subset are kept in Tools/.
+Recipe adjustments are neutral; selected strong looks are attenuated for
+already-developed JPEGs. They are independent hand-tuned approximations,
+not Fujifilm camera profiles or measured ZV-E10/Fujifilm matching transforms.
+Film simulation names identify the inspiration only; no affiliation or
+endorsement by FUJIFILM is implied. The generated looks add no spatial effects.
+Per-file source, license and hashes are recorded in Catalog.json.

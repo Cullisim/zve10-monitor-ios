@@ -1,0 +1,6 @@
+# Preserve byte-for-byte LUT and pinned upstream source checksums on Windows.
+Resources/PhotoLooks.bundle/*.cube -text
+Resources/PhotoLooks.bundle/*.json text eol=lf
+Resources/PhotoLooks.bundle/*.txt text eol=lf
+Tools/Vendor/FujiRecipeConverter/** -text
+Tools/build-fuji-luts.cjs text eol=lf

@@ -1,0 +1,10 @@
+{
+  "repository": "https://github.com/sadziu/Fuji-Recipe-Converter",
+  "commit": "a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07",
+  "license": "MIT",
+  "files": {
+    "LICENSE": "d86fccbe55212add0d177a3d917bb7536f26d0a6",
+    "js/data.js": "f673e18875db28331c5178ced3b2e93069ddabd2",
+    "js/engine.js": "7d4a4d6794307c8f5d9b52f2a3fb72c2bcea5b0d"
+  }
+}
