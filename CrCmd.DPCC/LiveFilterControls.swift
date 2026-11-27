@@ -5,15 +5,35 @@ struct LiveFilterPicker: View {
     @ObservedObject var viewModel: CameraViewModel
     var compact = false
     var showsStrength = true
+    @State private var category = FilterCategory.builtIn
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 9) {
-                    ForEach(FilterPreset.allCases) { preset in
-                        filterButton(preset)
+                HStack(spacing: 14) {
+                    ForEach(FilterCategory.allCases) { item in
+                        Button { category = item } label: {
+                            Text(item.rawValue).font(.caption)
+                                .foregroundStyle(category == item ? Color.yellow : Color.secondary)
+                        }.buttonStyle(.plain)
                     }
-                }.padding(.vertical, 3)
+                }
+            }
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 9) {
+                        ForEach(category.presets) { preset in
+                            filterButton(preset).id(preset)
+                        }
+                    }.padding(.vertical, 3)
+                }
+                .onAppear { revealSelection(proxy) }
+                .onChange(of: viewModel.filterSettings.preset) { _, _ in revealSelection(proxy) }
+                .onChange(of: category) { _, _ in
+                    if category.presets.contains(viewModel.filterSettings.preset) {
+                        proxy.scrollTo(viewModel.filterSettings.preset, anchor: .center)
+                    }
+                }
             }
             if showsStrength {
                 HStack(spacing: 10) {
@@ -30,6 +50,14 @@ struct LiveFilterPicker: View {
                 }
             }
         }
+    }
+
+    private func revealSelection(_ proxy: ScrollViewProxy) {
+        let preset = viewModel.filterSettings.preset
+        if !category.presets.contains(preset) {
+            category = FilterCategory.allCases.first { $0.presets.contains(preset) } ?? .builtIn
+        }
+        proxy.scrollTo(preset, anchor: .center)
     }
 
     private func filterButton(_ preset: FilterPreset) -> some View {
@@ -54,7 +82,8 @@ struct LiveFilterPicker: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(viewModel.isCapturingPhoto || (preset == .custom && viewModel.importedLUT == nil))
+        .disabled(viewModel.isCapturingPhoto || !viewModel.isFilterAvailable(preset))
+        .opacity(viewModel.isFilterAvailable(preset) ? 1 : 0.45)
         .accessibilityIdentifier("filter.\(preset.rawValue)")
         .accessibilityLabel("\(preset.title)实时滤镜")
         .accessibilityAddTraits(selected ? .isSelected : [])

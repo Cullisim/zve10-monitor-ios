@@ -163,16 +163,39 @@ struct PhotoPipelineTests {
         print("PASS: automatic/manual save deduplication, failure retry, and saved-state persistence")
     }
 
-    static func testPreviewConsistency(_ processor: ImageProcessingService) async throws {
+    static func testBundledLUTs() throws -> [FilterPreset: CubeLUT] {
+        let source = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Resources/PhotoLooks.bundle")
+        let library = try BundledLUTLibrary.load(from: source)
+        try check(library.count == 8 && library.values.allSatisfy { $0.dimension == 33 }, "all eight 33-point JPEG LUTs load")
+        try check(Set(library.values.map(\.rgba)).count == 8, "bundled looks contain different transforms")
+        let grouped = Set(FilterCategory.allCases.flatMap(\.presets))
+        try check(grouped == Set(FilterPreset.allCases), "every preset is reachable from a filter category")
+
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("LUT-integrity-" + UUID().uuidString)
+        try FileManager.default.copyItem(at: source, to: copy)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        let target = copy.appendingPathComponent("ember-portrait.cube")
+        var changed = try Data(contentsOf: target)
+        changed.append(contentsOf: [10, 35, 32, 120])
+        try changed.write(to: target)
+        try reject("modified bundled LUT checksum") { _ = try BundledLUTLibrary.load(from: copy) }
+        print("PASS: eight distinct bundled LUTs, category coverage, and corrupt-resource rejection")
+        return library
+    }
+
+    static func testPreviewConsistency(_ processor: ImageProcessingService, library: [FilterPreset: CubeLUT]) async throws {
         let invert = try CubeLUT.parse(cube(inverted: true), filename: "capture.cube")
         for colorSpace in [FilterEngine.colorSpace, CGColorSpace(name: CGColorSpace.adobeRGB1998)!] {
             let data = try jpeg(width: 320, height: 200, space: colorSpace)
-            let thumbnails = try await processor.filterThumbnails(data, settings: FilterSettings(), lut: invert)
-            try check(thumbnails.count == 7 && thumbnails.values.allSatisfy { max($0.image.width, $0.image.height) <= 160 },
+            let thumbnails = try await processor.filterThumbnails(data, settings: FilterSettings(), lut: invert, bundledLUTs: library)
+            try check(thumbnails.count == FilterPreset.allCases.count && thumbnails.values.allSatisfy { max($0.image.width, $0.image.height) <= 160 },
                       "live filter strip renders every preset at a bounded thumbnail size")
+            let bundledPixels = library.keys.compactMap { thumbnails[$0] }.map { Data(pixels($0.image)) }
+            try check(Set(bundledPixels).count == 8, "each built-in thumbnail uses its own LUT instead of the selected/custom LUT")
             for preset in FilterPreset.allCases {
                 var futureSettings = FilterSettings(preset: preset, intensity: 0.7, exposure: 0.25)
-                let cube = preset == .custom ? invert : nil
+                let cube = preset == .custom ? invert : library[preset]
                 let preview = try await processor.renderPreview(data, settings: futureSettings, lut: cube)
                 let look = CaptureLook(recipe: FilterRecipe(settings: futureSettings, lut: cube),
                                        referenceFrame: preview, capturedAt: Date())
@@ -194,22 +217,32 @@ struct PhotoPipelineTests {
                 let recipeData = try Data(contentsOf: photo.filteredURL.deletingPathExtension().appendingPathExtension("json"))
                 let record = try JSONSerialization.jsonObject(with: recipeData) as! [String: Any]
                 try check(record["preset"] as? String == preset.rawValue && record["outputColorSpace"] as? String == "sRGB", "recorded recipe and output profile")
+                if let cube, preset.usesLUT {
+                    let cubeURL = photo.filteredURL.deletingPathExtension().appendingPathExtension("lut-rgba")
+                    let retainedLUT = try Data(contentsOf: cubeURL)
+                    try check(retainedLUT == cube.rgba, "capture freezes the exact LUT bytes for future reference")
+                }
+                if preset.bundledFilename != nil {
+                    try check(record["lutLicense"] as? String == "CC0-1.0" && record["bundledLUTFile"] as? String == preset.bundledFilename,
+                              "bundled LUT source and identity are recorded with the export")
+                }
             }
         }
-        print("PASS: all 7 looks match preview/export within JPEG tolerance for sRGB and Adobe RGB inputs; capture reference and recipe remain fixed")
+        print("PASS: all \(FilterPreset.allCases.count) looks match preview/export within JPEG tolerance for sRGB and Adobe RGB inputs; capture reference and recipe remain fixed")
     }
 
     static func main() async throws {
         try testProtocol()
         try testLUT()
         try testSaveTracking()
+        let library = try testBundledLUTs()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ZVE10-pipeline-tests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let processor = ImageProcessingService(documents: folder)
-        try await testPreviewConsistency(processor)
+        try await testPreviewConsistency(processor, library: library)
         let source = try jpeg(width: 6000, height: 4000)
-        let photo = try await processor.processPhoto(source, filename: "DSC00001.JPG", settings: FilterSettings(preset: .warm), lut: nil,
+        let photo = try await processor.processPhoto(source, filename: "DSC00001.JPG", settings: FilterSettings(preset: .ember), lut: library[.ember],
                                                     expectedWidth: 6000, expectedHeight: 4000)
         try check(photo.width == 6000 && photo.height == 4000, "24 MP export must not use preview/screen size")
         let retainedOriginal = try Data(contentsOf: photo.originalURL)

@@ -1,0 +1,12 @@
+Lightframes free presets & LUTs pack
+License: CC0-1.0 (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Source: https://www.lightframes.si/free-presets-luts
+Upstream: https://github.com/joancomadran/lightframes
+Pinned source commit: 7667dfcc1609934e743259f84295b47de99497f1
+
+Eight original .cube files are redistributed unchanged.
+Chinese titles and in-app grouping are additions by this app.
+These creative sRGB LUTs are not Sony official LUTs or S-Log conversions.
+The upstream license notice is preserved in UPSTREAM-README.txt.

@@ -8,6 +8,7 @@ on:
       - 'CrCmd DPCC.xcodeproj/**'
       - 'Tests/**'
       - 'Config/**'
+      - 'Resources/**'
       - '.github/workflows/build-ios.yml'
   workflow_dispatch:
 
@@ -36,6 +37,7 @@ jobs:
           xcrun swiftc -swift-version 5 -parse-as-library -O \
             CrCmd.DPCC/PhotoTypes.swift \
             CrCmd.DPCC/CubeLUT.swift \
+            CrCmd.DPCC/BundledLUTLibrary.swift \
             CrCmd.DPCC/ImageProcessingService.swift \
             Tests/PhotoPipelineTests.swift \
             -o "$RUNNER_TEMP/PhotoPipelineTests"
@@ -58,10 +60,10 @@ jobs:
             INFOPLIST_KEY_CFBundleDisplayName="ZV-E10 Monitor" \
             build
 
-      - name: Verify built app orientation metadata
+      - name: Verify built app metadata and bundled looks
         run: |
           python3 - <<'PY'
-          import os, pathlib, plistlib
+          import os, pathlib, plistlib, hashlib, json, struct
           app = pathlib.Path(os.environ["RUNNER_TEMP"]) / "ZVE10Build/Build/Products/Release-iphoneos/CrCmd DPCC.app"
           info = plistlib.loads((app / "Info.plist").read_bytes())
           landscape = {"UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"}
@@ -69,7 +71,18 @@ jobs:
               assert landscape.issubset(info.get(key, [])), f"Missing landscape support: {key}"
           assert info.get("NSPhotoLibraryAddUsageDescription"), "Missing add-only Photos usage description"
           assert info.get("UIFileSharingEnabled") is True and info.get("LSSupportsOpeningDocumentsInPlace") is True, "Photo exports must be available in Files"
-          print("Verified landscape orientations in built Info.plist:", info["CFBundleShortVersionString"])
+          bundle = app / "PhotoLooks.bundle"
+          catalog = json.loads((bundle / "Catalog.json").read_text())
+          assert catalog["license"] == "CC0-1.0" and len(catalog["looks"]) == 8
+          for look in catalog["looks"]:
+              assert hashlib.sha256((bundle / look["filename"]).read_bytes()).hexdigest() == look["sha256"]
+          assert (bundle / "LICENSE.txt").is_file() and (bundle / "UPSTREAM-README.txt").is_file()
+          icon = pathlib.Path("CrCmd.DPCC/Assets.xcassets/AppIcon.appiconset/icon.png").read_bytes()
+          assert icon[:8] == b"\x89PNG\r\n\x1a\n"
+          width, height, depth, color = struct.unpack(">IIBB", icon[16:26])
+          assert (width, height, depth, color) == (1024, 1024, 8, 2), "App icon must be opaque RGB 1024 square"
+          assert info["CFBundleShortVersionString"] == "1.5" and info["CFBundleVersion"] == "5"
+          print("Verified app metadata, icon, and all 8 bundled CC0 LUTs:", info["CFBundleShortVersionString"])
           PY
 
       - name: Package unsigned IPA

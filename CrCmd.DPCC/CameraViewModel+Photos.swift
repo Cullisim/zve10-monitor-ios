@@ -9,7 +9,14 @@ extension CameraViewModel {
         cameraStatus == "connected" && isLiveview && isPreviewCurrent && !isPhotoBusy && !isWaitingForPhoto
             && (!automaticallyReceivePhotos || photoReceptionReady)
     }
-    var currentRecipe: FilterRecipe { FilterRecipe(settings: filterSettings, lut: importedLUT) }
+    var currentRecipe: FilterRecipe {
+        FilterRecipe(settings: filterSettings,
+                     lut: filterSettings.preset == .custom ? importedLUT : bundledLUTs[filterSettings.preset])
+    }
+    func isFilterAvailable(_ preset: FilterPreset) -> Bool {
+        if preset == .custom { return importedLUT != nil }
+        return preset.bundledFilename == nil || bundledLUTs[preset] != nil
+    }
     var isLatestPhotoSaved: Bool {
         guard let photo = latestPhoto else { return false }
         return photoSaveTracker.isSaved(PhotoSaveTracker.identifier(for: photo.filteredURL))
@@ -39,7 +46,7 @@ extension CameraViewModel {
     }
 
     func renderCurrentPreview() {
-        guard !jpegData.isEmpty, !isRenderingPreview, !isProcessingPhoto else { return }
+        guard !jpegData.isEmpty, !isRenderingPreview, !isProcessingPhoto, isFilterAvailable(filterSettings.preset) else { return }
         let revision = previewRevision, data = jpegData, connection = connectionID
         let recipe = currentRecipe
         isRenderingPreview = true
@@ -72,10 +79,12 @@ extension CameraViewModel {
         isRenderingThumbnails = true
         lastThumbnailsAt = Date()
         let data = jpegData, recipe = currentRecipe, revision = previewRevision, connection = connectionID
+        let customLUT = importedLUT, library = bundledLUTs
         Task {
             defer { isRenderingThumbnails = false }
             do {
-                let images = try await imageProcessor.filterThumbnails(data, settings: recipe.settings, lut: recipe.lut)
+                let images = try await imageProcessor.filterThumbnails(data, settings: recipe.settings, lut: customLUT,
+                                                                       bundledLUTs: library)
                 guard revision == previewRevision, connectionID == connection else { return }
                 filterThumbnails = images.mapValues { UIImage(cgImage: $0.image) }
             } catch { outputLog("滤镜缩略图：\(error.localizedDescription)") }

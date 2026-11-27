@@ -8,6 +8,7 @@ An experimental full-screen monitor based on [sohtamei/CrCmd.DPCC.ios](https://g
 - Closing the monitor restores the previous interface orientation.
 - Reuses the existing USB/PTP camera session.
 - Live filters (original, warm, clear, fade, process, noir), strength/exposure adjustment, and importing standard 2–64 point 3D `.cube` LUTs.
+- Version 1.5 bundles eight 33-point creative LUTs for normal JPEGs, grouped by portrait, landscape, and film/night scenes, plus a generated chibi photographer icon. The existing basic filters and custom `.cube` import remain available.
 - Version 1.4 puts live filter thumbnails directly on the monitor. Connect to start live view, tap a look, then shoot; advanced controls stay collapsed.
 - The App shutter waits for the selected look to appear, then freezes its recipe and displayed frame for that photo. The review screen compares the lossless capture-preview reference, exported JPEG, and original.
 - Automatic add-only Photos saving is on by default (existing explicit preferences are preserved). Failed saves keep local files and can be retried; successful exports are deduplicated across automatic/manual saving.
@@ -24,6 +25,25 @@ GitHub Actions runs native Core Image tests on macOS before the iPhone build, in
 [First successful build and IPA artifact](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/45953417885) · [All builds](https://github.com/Cullisim/zve10-monitor-ios/actions)
 
 See [Windows build, signing and device-test instructions](WINDOWS-TESTING.md). The App Store link below installs the original upstream app, without these local modifications.
+
+## Bundled JPEG looks (1.5)
+
+The eight unmodified LUTs are from [Lightframes](https://www.lightframes.si/free-presets-luts), explicitly released under **CC0-1.0** in the [upstream pack notice](https://github.com/joancomadran/lightframes/blob/7667dfcc1609934e743259f84295b47de99497f1/public/downloads/free-presets-pack/README.txt). Source commit, SHA-256 hashes, and license notices ship in `Resources/PhotoLooks.bundle`. Each file is checked against the catalog before loading; missing/corrupt looks are unavailable and produce an error rather than silently applying another LUT.
+
+| App title | Original LUT | Suggested scene |
+| --- | --- | --- |
+| 暖肤人像 | Ember Portrait | Warm skin, rich reds |
+| 日落暖阳 | Golden Hour Glow | Sunset, backlit portraits |
+| 玫瑰胶片 | Rose Fade | Soft pink, faded portraits |
+| 海岸清透 | Coastal Mist | Cool blue landscapes |
+| 森系柔绿 | Sage Garden | Muted greens, woodland |
+| 都市夜景 | Midnight City | Teal shadows, warm city lights |
+| 银雨冷调 | Silver Rain | Cool, low-saturation rainy scenes |
+| 墨影黑白 | Ink Stone | High-contrast monochrome street scenes |
+
+These are creative **display-referred sRGB** looks selected for the ZV-E10 normal-JPEG workflow, not Sony official LUTs, camera calibration, or S-Log2/S-Log3 input conversions. Start with the camera's normal/default photo style and picture profile off; use a fixed white balance for comparisons. The same captured LUT bytes, intensity, exposure, and sRGB output are used for live preview and export. Differences between the actual camera live-view stream and its JPEG still require device testing. The photo reference previously offered by the user is not included in the project.
+
+Native tests cover all 15 presets with both sRGB and Adobe RGB inputs, distinguish the bundled thumbnail transforms, reject resource tampering, preserve the capture LUT bytes, and export a 6000×4000 JPEG with the bundled portrait LUT. The compiled app is also checked for all eight LUT files and license notices. `Design/photographer-icon-source.png` is the generated source; the AppIcon asset is an opaque 1024×1024 PNG.
 
 ## Upstream README
 

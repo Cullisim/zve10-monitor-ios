@@ -26,8 +26,8 @@ nonisolated enum FilterEngine {
             case .film: processed = try run("CIPhotoEffectFade", source)
             case .cinema: processed = try run("CIPhotoEffectProcess", source)
             case .mono: processed = try run("CIPhotoEffectNoir", source)
-            case .custom:
-                guard let lut else { throw PhotoPipelineError.message("请先导入 .cube LUT") }
+            case .custom, .coastal, .golden, .ink, .sage, .rose, .midnight, .ember, .silver:
+                guard let lut else { throw PhotoPipelineError.message("所选 LUT 尚未加载，请稍后重试或重新导入") }
                 let scales = zip(lut.domainMin, lut.domainMax).map { CGFloat(1 / ($0.1 - $0.0)) }
                 let normalized = try run("CIColorMatrix", source, [
                     "inputRVector": CIVector(x: scales[0], y: 0, z: 0, w: 0),
@@ -84,21 +84,31 @@ actor ImageProcessingService {
         return PreviewFrame(image: cgImage)
     }
 
-    func filterThumbnails(_ data: Data, settings: FilterSettings, lut: CubeLUT?) throws -> [FilterPreset: PreviewFrame] {
+    func filterThumbnails(_ data: Data, settings: FilterSettings, lut: CubeLUT?,
+                          bundledLUTs: [FilterPreset: CubeLUT] = [:]) throws -> [FilterPreset: PreviewFrame] {
         guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]) else { return [:] }
         let scale = min(1, 160 / max(source.extent.width, source.extent.height))
         let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         var results: [FilterPreset: PreviewFrame] = [:]
-        for preset in FilterPreset.allCases where preset != .custom || lut != nil {
+        for preset in FilterPreset.allCases {
+            let cube = preset == .custom ? lut : bundledLUTs[preset]
+            if preset.usesLUT, cube == nil { continue }
             var sample = settings
             sample.preset = preset
-            let filtered = try FilterEngine.apply(sample, lut: lut, to: small)
+            let filtered = try FilterEngine.apply(sample, lut: cube, to: small)
             if let image = context.createCGImage(filtered, from: filtered.extent.integral,
                                                format: .RGBA8, colorSpace: FilterEngine.colorSpace) {
                 results[preset] = PreviewFrame(image: image)
             }
         }
         return results
+    }
+
+    func loadBundledLUTs() throws -> [FilterPreset: CubeLUT] {
+        guard let folder = Bundle.main.url(forResource: "PhotoLooks", withExtension: "bundle") else {
+            throw PhotoPipelineError.message("安装包缺少内置 LUT，请重新安装完整版本")
+        }
+        return try BundledLUTLibrary.load(from: folder)
     }
 
     func importLUT(data: Data, filename: String) throws -> CubeLUT {
@@ -208,13 +218,18 @@ actor ImageProcessingService {
         recipe["outputColorSpace"] = "sRGB"
         if let date = look.capturedAt { recipe["appCaptureTime"] = ISO8601DateFormatter().string(from: date) }
         if let referenceURL { recipe["referencePreview"] = referenceURL.lastPathComponent }
-        if let lut, settings.preset == .custom {
+        if let lut, settings.preset.usesLUT {
             let cubeURL = exportURL.deletingPathExtension().appendingPathExtension("lut-rgba")
             try lut.rgba.write(to: cubeURL, options: .atomic)
             recipe["lutTitle"] = lut.title
             recipe["lutDimension"] = lut.dimension
             recipe["lutDomainMin"] = lut.domainMin
             recipe["lutDomainMax"] = lut.domainMax
+            if let filename = settings.preset.bundledFilename {
+                recipe["bundledLUTFile"] = filename
+                recipe["lutSource"] = BundledLUTLibrary.sourceURL
+                recipe["lutLicense"] = BundledLUTLibrary.license
+            }
         }
         try JSONSerialization.data(withJSONObject: recipe, options: [.prettyPrinted, .sortedKeys]).write(to: recipeURL, options: .atomic)
         return ProcessedPhoto(originalURL: originalURL, filteredURL: exportURL,

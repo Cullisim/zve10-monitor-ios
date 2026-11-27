@@ -32,6 +32,7 @@ final class CameraViewModel: ObservableObject {
         }
     }
     @Published var importedLUT: CubeLUT?
+    @Published var bundledLUTs: [FilterPreset: CubeLUT] = [:]
     @Published var photoStatus = "连接相机后自动准备原尺寸 JPEG 接收"
     @Published var photoReceptionReady = false
     @Published var isConfiguringPhotos = false
@@ -105,7 +106,16 @@ final class CameraViewModel: ObservableObject {
         refreshSavePermission()
         Task {
             importedLUT = await imageProcessor.loadLUT()
+            do { bundledLUTs = try await imageProcessor.loadBundledLUTs() }
+            catch { photoError = "内置滤镜加载失败：" + error.localizedDescription }
             if filterSettings.preset == .custom, importedLUT == nil { filterSettings.preset = .original }
+            if filterSettings.preset.bundledFilename != nil, bundledLUTs[filterSettings.preset] == nil {
+                filterSettings.preset = .original
+            }
+            previewRevision += 1
+            isPreviewCurrent = false
+            lastThumbnailsAt = .distantPast
+            renderCurrentPreview()
         }
         manager.onCameraNameChanged = { [weak self] name in
             DispatchQueue.main.async {

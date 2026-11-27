@@ -7,10 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A15B00010000000000000001 /* PhotoLooks.bundle in Resources */ = {isa = PBXBuildFile; fileRef = A15B00010000000000000002 /* PhotoLooks.bundle */; };
 		52F4D5782F6D4BB4004F01D3 /* ImageCaptureCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 52F4D5772F6D4BB4004F01D3 /* ImageCaptureCore.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A15B00010000000000000002 /* PhotoLooks.bundle */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; name = PhotoLooks.bundle; path = Resources/PhotoLooks.bundle; sourceTree = "<group>"; };
 		52F4D55E2F6D48D5004F01D3 /* CrCmd DPCC.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "CrCmd DPCC.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		52F4D5772F6D4BB4004F01D3 /* ImageCaptureCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ImageCaptureCore.framework; path = System/Library/Frameworks/ImageCaptureCore.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
@@ -39,6 +41,7 @@
 			isa = PBXGroup;
 			children = (
 				52F4D5602F6D48D5004F01D3 /* CrCmd.DPCC */,
+				A15B00010000000000000002 /* PhotoLooks.bundle */,
 				52F4D5762F6D4BB4004F01D3 /* Frameworks */,
 				52F4D55F2F6D48D5004F01D3 /* Products */,
 			);
@@ -125,6 +128,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A15B00010000000000000001 /* PhotoLooks.bundle in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -269,7 +273,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = 7BHP77FYD9;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -287,7 +291,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "jp.co.sohtamei.crcmd-dpcc";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -311,7 +315,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = 7BHP77FYD9;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -329,7 +333,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "jp.co.sohtamei.crcmd-dpcc";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";

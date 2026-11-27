@@ -16,6 +16,9 @@ struct FilterControls: View {
             if let lut = viewModel.importedLUT, viewModel.filterSettings.preset == .custom {
                 Text(lut.title).font(.caption).foregroundStyle(.secondary)
             }
+            if viewModel.filterSettings.preset.bundledFilename != nil {
+                Text(viewModel.filterSettings.preset.lookDescription).font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Text("强度").frame(width: 44, alignment: .leading)
                 Slider(value: $viewModel.filterSettings.intensity, in: 0...1)
@@ -82,6 +85,19 @@ struct FilterControls: View {
             }
             Text("点击滤镜即可持续预览。拍摄时锁定效果，导出统一使用 sRGB JPEG；相机 SD 卡保留原文件。RAW+JPEG 请只传 JPEG。")
                 .font(.caption).foregroundStyle(.secondary)
+            DisclosureGroup("内置 LUT 与适用场景") {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("用于普通 JPEG／默认照片风格。建议关闭图片配置文件并固定白平衡；相机实时流与拍摄 JPEG 的颜色仍可能有差异。")
+                    ForEach(FilterPreset.allCases.filter { $0.bundledFilename != nil }) { preset in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(preset.title).bold()
+                            Text(preset.lookDescription).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text("8 款 33 阶创意 LUT 来自 Lightframes，CC0-1.0。中文名及分类由本 App 整理；适用于显示色彩，不含 Sony S-Log 技术转换。")
+                    Link("查看 Lightframes 来源与授权", destination: URL(string: BundledLUTLibrary.sourceURL)!)
+                }.font(.caption).padding(.top, 8)
+            }
         }
         .fileImporter(isPresented: $isImporting,
                       allowedContentTypes: importIsLUT ? [UTType(filenameExtension: "cube") ?? .data] : [.jpeg]) { result in

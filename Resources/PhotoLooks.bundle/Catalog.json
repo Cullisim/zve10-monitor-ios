@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "source": "Lightframes",
+  "sourceURL": "https://www.lightframes.si/free-presets-luts",
+  "sourceRepository": "https://github.com/joancomadran/lightframes",
+  "sourceCommit": "7667dfcc1609934e743259f84295b47de99497f1",
+  "license": "CC0-1.0",
+  "inputColorSpace": "sRGB",
+  "inputType": "Normal JPEG / display-referred RGB; not S-Log",
+  "dimension": 33,
+  "looks": [
+    {
+      "preset": "ember",
+      "title": "暖肤人像",
+      "filename": "ember-portrait.cube",
+      "sha256": "b5237b012e43bc96e5fdaf5ecd85ba1f838bb5f595350745ea711af612adf046"
+    },
+    {
+      "preset": "golden",
+      "title": "日落暖阳",
+      "filename": "golden-hour-glow.cube",
+      "sha256": "a8ca1ef221b6dc45927ea805467b6ca17ff574b5252d20d67c845a1b3aeada4a"
+    },
+    {
+      "preset": "rose",
+      "title": "玫瑰胶片",
+      "filename": "rose-fade.cube",
+      "sha256": "73c87fd75e2e07539edc753496e775a9a12f19881b7eb70b7f46ac0cc889ab81"
+    },
+    {
+      "preset": "coastal",
+      "title": "海岸清透",
+      "filename": "coastal-mist.cube",
+      "sha256": "75ff23e28ac854697df34a0fe131f8165f7d1f877d3a18dcb67c6380bd4e36f5"
+    },
+    {
+      "preset": "sage",
+      "title": "森系柔绿",
+      "filename": "sage-garden.cube",
+      "sha256": "8c18da8be8ab006505f780a183aaef8b89ca575b24fd6f7848a345eab5e88220"
+    },
+    {
+      "preset": "midnight",
+      "title": "都市夜景",
+      "filename": "midnight-city.cube",
+      "sha256": "68b552060a64c36dec85a94ef439c1ddfb4c5fa297d623090a7d35cd60a454de"
+    },
+    {
+      "preset": "silver",
+      "title": "银雨冷调",
+      "filename": "silver-rain.cube",
+      "sha256": "8f91c68997b60f38f0fc17c14d1935075fd5bbf4516ab57f5f3d5ab26b9a921b"
+    },
+    {
+      "preset": "ink",
+      "title": "墨影黑白",
+      "filename": "ink-stone.cube",
+      "sha256": "a8b814cead4d049311af8113bd53752449f5b9534acb3f12722806430ea05265"
+    }
+  ]
+}
