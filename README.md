@@ -8,7 +8,9 @@ An experimental full-screen monitor based on [sohtamei/CrCmd.DPCC.ios](https://g
 - Reuses the existing USB/PTP camera session.
 - GitHub Actions builds an unsigned IPA on source changes to `main`, or on manual request.
 
-The upstream App Store version has been tested with an original ZV-E10. This modified version still needs its own build and device validation. It does not yet add filters or automatic full-resolution photo transfer.
+The upstream App Store version has been tested with an original ZV-E10. The full-screen modification passed an iPhoneOS Release build with Xcode 26.6 on November 27, 2026; the unsigned IPA was packaged successfully. On-device validation of this modified version is still pending. It does not yet add filters or automatic full-resolution photo transfer.
+
+[First successful build and IPA artifact](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/45953417885) · [All builds](https://github.com/Cullisim/zve10-monitor-ios/actions)
 
 See [Windows build, signing and device-test instructions](WINDOWS-TESTING.md). The App Store link below installs the original upstream app, without these local modifications.
 

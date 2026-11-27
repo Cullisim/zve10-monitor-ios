@@ -1,6 +1,18 @@
 # ZV-E10 大画面测试版
 
-基于上游 `sohtamei/CrCmd.DPCC.ios`，版本 `c46fc57`。用户已验证 App Store 版能够通过 USB 连接自己的初代 ZV-E10 并显示实时画面；本地修改版尚未完成 Xcode 编译和 iPhone 实机验证。
+基于上游 `sohtamei/CrCmd.DPCC.ios`，版本 `c46fc57`。App Store 原版已验证能够通过 USB 连接初代 ZV-E10 并显示实时画面；修改版已通过云端 Xcode 编译，尚待 iPhone 与相机实机验证。
+
+## 首次构建结果
+
+- 日期：2026-11-27。
+- 源码提交：`5d23e0ec67d07c156a201c79d171f968a29b76bd`。
+- 环境：GitHub Actions macOS 26，Xcode 26.6，iPhoneOS Release 构建。
+- 结果：编译、IPA 打包、Artifact 上传成功；下载后的 ZIP 与 IPA 完整性检查通过。
+- 安装包：`ZVE10Monitor-unsigned.ipa`，约 3 MB。
+- App 名称：`ZV-E10 Monitor`；Bundle ID：`local.zve10.monitor`；最低系统：iOS 26.2。
+- IPA SHA-256：`5680f280473dfd2b0fcda3ee311a2e31a09daa918f7465f2408215965f30b150`。
+
+[本次构建与下载页面](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/45953417885)。安装包未签名，不能直接点击安装；先按下文完成签名侧载。
 
 ## 这次的修改
 
