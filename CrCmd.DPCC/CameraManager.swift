@@ -369,7 +369,7 @@ final class CameraManager: NSObject {
         getAllDP(onlyDiff: false) { [weak self] ok in
             guard let self, ok else { completion(false, "无法读取相机设置，请重新连接"); return }
             var settings: [(UInt16, Int64)] = [
-                (DPC.Remote_Save_Image_Size.rawValue, 1)
+                (DPC.Still_Image_Trans_Size.rawValue, 1)
             ]
             if let format = self.getDPCC(DPC.RAW_J_PC_Save_Image.rawValue), format.current != 0 {
                 settings.append((DPC.RAW_J_PC_Save_Image.rawValue, 2))
@@ -381,7 +381,7 @@ final class CameraManager: NSObject {
                     return
                 }
                 self.getAllDP(onlyDiff: false) { refreshed in
-                    let ready = refreshed && self.getDPCC(DPC.Remote_Save_Image_Size.rawValue)?.current == 1
+                    let ready = refreshed && self.getDPCC(DPC.Still_Image_Trans_Size.rawValue)?.current == 1
                         && self.getDPCC(DPC.Still_Image_Save_Destination.rawValue)?.current == 0x11
                     completion(ready, ready ? "原尺寸 JPEG 接收已就绪，相机同时保留照片" : "尚未确认原始尺寸，请检查相机电脑遥控设置")
                 }

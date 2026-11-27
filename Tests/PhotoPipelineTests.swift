@@ -85,7 +85,7 @@ struct PhotoPipelineTests {
             append(3, bytes: 2, to: &props)
             for value: UInt64 in [1, 16, 17] { append(value, bytes: 2, to: &props) }
         }
-        append(0xD1BE, bytes: 2, to: &props); append(2, bytes: 2, to: &props)
+        append(0xD268, bytes: 2, to: &props); append(2, bytes: 2, to: &props)
         props.append(contentsOf: [1, 1, 1, 1, 2])
         for _ in 0..<2 { append(2, bytes: 2, to: &props); props.append(contentsOf: [1, 2]) }
         let records = try SonyPropertyRecord.decode(props)
@@ -102,7 +102,10 @@ struct PhotoPipelineTests {
         try reject("missing cube samples") { _ = try CubeLUT.parse(Data("LUT_3D_SIZE 2\n0 0 0".utf8), filename: "bad.cube") }
         try reject("non-finite sample") { _ = try CubeLUT.parse(Data("LUT_3D_SIZE 2\nnan 0 0".utf8), filename: "bad.cube") }
         try reject("1D LUT") { _ = try CubeLUT.parse(Data("LUT_1D_SIZE 2".utf8), filename: "bad.cube") }
-        let source = CIImage(color: CIColor(red: 0.2, green: 0.4, blue: 0.7, alpha: 1, colorSpace: FilterEngine.colorSpace))
+        guard let color = CIColor(red: 0.2, green: 0.4, blue: 0.7, alpha: 1, colorSpace: FilterEngine.colorSpace) else {
+            throw PhotoPipelineError.message("Could not create sRGB test color")
+        }
+        let source = CIImage(color: color)
             .cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1))
         let context = CIContext(options: [.workingColorSpace: FilterEngine.colorSpace])
         func pixel(_ image: CIImage) -> [UInt8] {
