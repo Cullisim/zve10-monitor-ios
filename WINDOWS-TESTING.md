@@ -1,0 +1,56 @@
+# ZV-E10 大画面测试版
+
+基于上游 `sohtamei/CrCmd.DPCC.ios`，版本 `c46fc57`。用户已验证 App Store 版能够通过 USB 连接自己的初代 ZV-E10 并显示实时画面；本地修改版尚未完成 Xcode 编译和 iPhone 实机验证。
+
+## 这次的修改
+
+- 将原来固定为 160 × 90 界面点的预览移到独立区域，使用可用宽度显示。
+- 点击画面或 **Full screen** 进入全屏；转动手机可横屏显示。
+- 按原比例完整显示相机帧，屏幕比例不同时保留黑边。
+- 全屏时点击画面隐藏或显示按钮；点击 **Close** 返回。
+- 全屏复用当前连接和取景任务；退出全屏后继续取景。
+- 相机断开或关闭 LiveView 时退出全屏。
+- 页面可上下滚动，原来的相机控制、参数调试及日志仍可访问。
+
+这只改变显示布局，不增加相机传来的取景分辨率，也不改变拍摄照片的视野。此版尚未添加滤镜及完整照片自动下载。
+
+## 只有 Windows 时如何编译
+
+仓库已包含 GitHub Actions 工作流 `.github/workflows/build-ios.yml`。推送相机源码、Xcode 工程或工作流变更到 `main` 时自动构建，也可以手动运行。它在云端 macOS 上构建，无需在 Windows 上安装 Xcode。
+
+1. 将包含本地修改的项目放入你自己的 GitHub 仓库。只 Fork 原作者仓库不会自动包含这些修改。
+2. 在你的仓库打开 **Actions → Build iOS monitor → Run workflow**，选择包含修改的分支。
+3. 等待任务成功，然后在该次运行的 **Artifacts** 中下载 `ZVE10Monitor-unsigned`。
+4. 解压得到 `ZVE10Monitor-unsigned.ipa`。这是未签名安装包，需要通过签名工具签名后才能安装到 iPhone。
+
+工作流不会发布 App Store 版本，不需要把 Apple ID 或 Apple 密码加入 GitHub Secrets。构建时使用独立的 Bundle ID `local.zve10.monitor` 和显示名称 `ZV-E10 Monitor`。
+
+## Windows 安装到 iPhone
+
+可以使用 [AltStore Classic 的 Windows 官方安装流程](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)。配置好 AltServer 和 AltStore 后，在 AltStore 的 My Apps 页面导入上一步的 IPA 并签名安装。
+
+普通 Apple ID 签名的应用需要每 7 天刷新签名。具体设备、iOS 版本的安装情况以实际操作为准。Apple ID 登录和签名由用户在自己的设备上完成。
+
+现有 App Store 安装版不会因本地源码修改而自动更新，需要安装本次重新构建的版本。
+
+## ZV-E10 连接设置
+
+使用已验证能传输数据的 C to C 线：
+
+1. 相机关闭“智能手机连接”。
+2. 在“网络 → 电脑遥控功能”中开启“电脑遥控”，连接方法选择 **USB**。
+3. 按上游说明关闭“USB 供电”。
+4. 手机允许访问相机，App 中选择 **USB → connect → LiveView**。
+5. 点击大预览画面或 **Full screen**。
+
+初代 ZV-E10 的电脑遥控设置见[索尼官方帮助](https://helpguide.sony.net/ilc/2070/v1/en/contents/TP0002392805.html)。
+
+## 实机检查
+
+1. 竖屏打开实时取景，确认画面独占一行，显示范围比原版更大。
+2. 进入全屏并转为横屏，确认画面保持比例，边缘内容没有被裁切。
+3. 点击画面隐藏按钮，再次点击恢复；使用 Close 返回。
+4. 返回后确认画面继续更新，再次进入全屏。
+5. 全屏时断开相机，确认返回连接页面，再测试重新连接。
+
+项目本身尚未提供自动重连，重新连接仍沿用上游的手动连接流程。

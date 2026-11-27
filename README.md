@@ -1,3 +1,19 @@
+# ZV-E10 Monitor for iOS
+
+An experimental full-screen monitor based on [sohtamei/CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios), with the upstream source and license preserved.
+
+- Full-width live preview and a full-screen viewer with portrait/landscape support.
+- Tap the preview or **Full screen** to open; tap the image to hide controls; use **Close** to return.
+- Keeps the complete camera frame visible with its original aspect ratio.
+- Reuses the existing USB/PTP camera session.
+- GitHub Actions builds an unsigned IPA on source changes to `main`, or on manual request.
+
+The upstream App Store version has been tested with an original ZV-E10. This modified version still needs its own build and device validation. It does not yet add filters or automatic full-resolution photo transfer.
+
+See [Windows build, signing and device-test instructions](WINDOWS-TESTING.md). The App Store link below installs the original upstream app, without these local modifications.
+
+## Upstream README
+
 # CrCmd.DPCC.ios
 
 A test tool for Sony cameras that lets you control your camera via USB.  

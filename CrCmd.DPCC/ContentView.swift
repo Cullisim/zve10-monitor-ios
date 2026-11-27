@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var vm = CameraViewModel()
     @FocusState private var isTextFieldFocused: Bool
+    @State private var isMonitorPresented = false
 
     let candidates = [
 		"D20D (Shutter_Speed)",
@@ -13,11 +14,12 @@ struct ContentView: View {
     ]
 
     var body: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 8) {
 
             GroupBox("Camera - DP,CC") {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack {
+                    VStack(alignment: .leading, spacing: 8) {
 				        VStack(alignment: .leading) {
 		                    HStack {
 								Button {
@@ -84,22 +86,41 @@ struct ContentView: View {
 		                        }
 		                    }.disabled(vm.cameraStatus != "connected")
 						} // VStack
-					    Spacer()
-
 						if vm.cameraStatus != "connected" {
 							Button("Visit SohtaMei") {
 								if let url = URL(string: "http://sohta02.web.fc2.com/camera_crCmdDPCC.html") {
 								    UIApplication.shared.open(url)
 								}
 							}
-						} else if !vm.isLiveview {
-
-						} else if let uiImage = UIImage(data: vm.jpegData) {
-						    Image(uiImage: uiImage)
-						        .resizable()
-						        .scaledToFit()
-						        .frame(width: 160, height: 90)
+						} else {
+                            Button {
+                                isTextFieldFocused = false
+                                isMonitorPresented = true
+                            } label: {
+                                Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                            }
+                            .disabled(!vm.isLiveview || vm.jpegData.isEmpty)
 						}
+                    }
+
+                    if vm.cameraStatus == "connected" && vm.isLiveview {
+                        Button {
+                            isTextFieldFocused = false
+                            isMonitorPresented = true
+                        } label: {
+                            LiveViewImage(jpegData: vm.jpegData)
+                                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+                                        .font(.caption)
+                                        .padding(8)
+                                        .background(.black.opacity(0.65), in: Capsule())
+                                        .padding(8)
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Open full-screen live view")
                     }
 
                     HStack(alignment: .top) {
@@ -205,8 +226,13 @@ struct ContentView: View {
                     }
                 }
             }
-            .frame(maxHeight: .infinity)
+            .frame(height: 180)
         } // VStack
+        .padding()
+        } // ScrollView
+        .fullScreenCover(isPresented: $isMonitorPresented) {
+            LiveViewMonitor(viewModel: vm)
+        }
     } // body
 }
 
