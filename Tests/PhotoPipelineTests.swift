@@ -60,6 +60,14 @@ struct PhotoPipelineTests {
         for byte in 0..<bytes { data.append(UInt8(truncatingIfNeeded: value >> (byte * 8))) }
     }
 
+    static func hasRetainedFailure(in folder: URL) throws -> Bool {
+        let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)!
+        for case let url as URL in enumerator where url.lastPathComponent == "original.arw" {
+            if try Data(contentsOf: url) == Data([1, 2, 3]) { return true }
+        }
+        return false
+    }
+
     static func testProtocol() throws {
         var info = Data(repeating: 0, count: 52)
         func set(_ value: UInt64, _ offset: Int, _ bytes: Int) {
@@ -164,11 +172,7 @@ struct PhotoPipelineTests {
             try check(error.localizedDescription.contains("JPEG"), "RAW/invalid input gives actionable error")
         }
         try check(rejectedInvalidPhoto, "corrupt/RAW data must not be exported as JPEG")
-        let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)!
-        var retainedFailure = false
-        for case let url as URL in enumerator where url.lastPathComponent == "original.arw" {
-            retainedFailure = try Data(contentsOf: url) == Data([1, 2, 3])
-        }
+        let retainedFailure = try hasRetainedFailure(in: folder)
         try check(retainedFailure, "received original is retained on processing failure")
         print("PASS: invalid/RAW inputs cannot masquerade as full-resolution JPEG; original retained")
         print("All photo pipeline tests passed.")

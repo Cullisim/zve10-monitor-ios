@@ -7,6 +7,7 @@ on:
       - 'CrCmd.DPCC/**'
       - 'CrCmd DPCC.xcodeproj/**'
       - 'Tests/**'
+      - 'Config/**'
       - '.github/workflows/build-ios.yml'
   workflow_dispatch:
 
@@ -67,7 +68,7 @@ jobs:
           for key in ("UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~iphone"):
               assert landscape.issubset(info.get(key, [])), f"Missing landscape support: {key}"
           assert info.get("NSPhotoLibraryAddUsageDescription"), "Missing add-only Photos usage description"
-          assert info.get("UIFileSharingEnabled") and info.get("LSSupportsOpeningDocumentsInPlace"), "Photo exports must be available in Files"
+          assert info.get("UIFileSharingEnabled") is True and info.get("LSSupportsOpeningDocumentsInPlace") is True, "Photo exports must be available in Files"
           print("Verified landscape orientations in built Info.plist:", info["CFBundleShortVersionString"])
           PY
 
