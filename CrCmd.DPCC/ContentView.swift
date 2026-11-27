@@ -84,7 +84,7 @@ struct ContentView: View {
 		                        Button("capture") {
 		                            vm.capture()
 		                        }
-		                    }.disabled(vm.cameraStatus != "connected")
+		                    }.disabled(vm.cameraStatus != "connected" || vm.isPhotoBusy)
 						} // VStack
 						if vm.cameraStatus != "connected" {
 							Button("Visit SohtaMei") {
@@ -99,7 +99,7 @@ struct ContentView: View {
                             } label: {
                                 Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
                             }
-                            .disabled(!vm.isLiveview || vm.jpegData.isEmpty)
+                            .disabled(!vm.isLiveview || vm.previewImage == nil)
 						}
                     }
 
@@ -108,7 +108,7 @@ struct ContentView: View {
                             isTextFieldFocused = false
                             isMonitorPresented = true
                         } label: {
-                            LiveViewImage(jpegData: vm.jpegData)
+                            LiveViewImage(image: vm.previewImage)
                                 .aspectRatio(16.0 / 9.0, contentMode: .fit)
                                 .overlay(alignment: .bottomTrailing) {
                                     Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
@@ -122,6 +122,10 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Open full-screen live view")
                     }
+
+                    Divider()
+                    FilterControls(viewModel: vm)
+                    Divider()
 
                     HStack(alignment: .top) {
                     	HStack {

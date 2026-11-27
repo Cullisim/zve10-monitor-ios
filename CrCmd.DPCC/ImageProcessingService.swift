@@ -1,0 +1,197 @@
+import Foundation
+import CoreImage
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
+
+nonisolated enum FilterEngine {
+    static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+
+    static func apply(_ settings: FilterSettings, lut: CubeLUT?, to source: CIImage) throws -> CIImage {
+        var image = source
+        if settings.preset != .original, settings.intensity > 0 {
+            let processed: CIImage
+            switch settings.preset {
+            case .original: processed = source
+            case .warm:
+                processed = try run("CIColorMatrix", source, [
+                    "inputRVector": CIVector(x: 1.04, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 1.01, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: 0.93, w: 0),
+                    "inputBiasVector": CIVector(x: 0.012, y: 0.002, z: -0.006, w: 0)
+                ])
+            case .clear:
+                processed = try run("CIColorControls", source,
+                                    [kCIInputSaturationKey: 1.12, kCIInputContrastKey: 1.06, kCIInputBrightnessKey: 0.015])
+            case .film: processed = try run("CIPhotoEffectFade", source)
+            case .cinema: processed = try run("CIPhotoEffectProcess", source)
+            case .mono: processed = try run("CIPhotoEffectNoir", source)
+            case .custom:
+                guard let lut else { throw PhotoPipelineError.message("请先导入 .cube LUT") }
+                let scales = zip(lut.domainMin, lut.domainMax).map { CGFloat(1 / ($0.1 - $0.0)) }
+                let normalized = try run("CIColorMatrix", source, [
+                    "inputRVector": CIVector(x: scales[0], y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: scales[1], z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: scales[2], w: 0),
+                    "inputBiasVector": CIVector(x: -CGFloat(lut.domainMin[0]) * scales[0],
+                                                y: -CGFloat(lut.domainMin[1]) * scales[1],
+                                                z: -CGFloat(lut.domainMin[2]) * scales[2], w: 0)
+                ])
+                processed = try run("CIColorCubeWithColorSpace", normalized,
+                                    ["inputCubeDimension": lut.dimension, "inputCubeData": lut.rgba,
+                                     "inputColorSpace": colorSpace])
+            }
+            image = try run("CIDissolveTransition", source,
+                            [kCIInputTargetImageKey: processed, kCIInputTimeKey: min(1, max(0, settings.intensity))])
+        }
+        if settings.exposure != 0 {
+            image = try run("CIExposureAdjust", image, [kCIInputEVKey: settings.exposure])
+        }
+        // Preview fit/fill and screen dimensions never enter the export graph.
+        return image.cropped(to: source.extent)
+    }
+
+    private static func run(_ name: String, _ image: CIImage, _ parameters: [String: Any] = [:]) throws -> CIImage {
+        guard let filter = CIFilter(name: name) else { throw PhotoPipelineError.message("此设备无法使用滤镜：\(name)") }
+        filter.setValue(image, forKey: kCIInputImageKey)
+        for (key, value) in parameters { filter.setValue(value, forKey: key) }
+        guard let result = filter.outputImage else { throw PhotoPipelineError.message("滤镜处理失败：\(name)") }
+        return result
+    }
+}
+
+/// Serial background processing bounds memory use. The UI drops preview frames
+/// rather than queueing them while a full-resolution export is being rendered.
+actor ImageProcessingService {
+    private let context = CIContext(options: [.cacheIntermediates: false,
+                                             .workingColorSpace: FilterEngine.colorSpace,
+                                             .outputColorSpace: FilterEngine.colorSpace])
+    private let documents: URL
+
+    init(documents: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]) {
+        self.documents = documents
+    }
+
+    func renderPreview(_ data: Data, settings: FilterSettings, lut: CubeLUT?) throws -> PreviewFrame {
+        guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
+            throw PhotoPipelineError.message("无法读取预览画面")
+        }
+        let image = try FilterEngine.apply(settings, lut: lut, to: source)
+        guard let cgImage = context.createCGImage(image, from: image.extent, format: .RGBA8,
+                                                colorSpace: FilterEngine.colorSpace) else {
+            throw PhotoPipelineError.message("无法生成滤镜预览")
+        }
+        return PreviewFrame(image: cgImage)
+    }
+
+    func importLUT(data: Data, filename: String) throws -> CubeLUT {
+        let cube = try CubeLUT.parse(data, filename: filename)
+        let folder = documents.appendingPathComponent("LUTs", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try data.write(to: folder.appendingPathComponent("current.cube"), options: .atomic)
+        return cube
+    }
+
+    func readImportFile(_ url: URL, limit: Int) throws -> (Data, String) {
+        let values = try url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey])
+        guard values.isRegularFile == true, let size = values.fileSize, size > 0, size <= limit else {
+            throw PhotoPipelineError.message("文件为空或超过允许的大小")
+        }
+        let data = try Data(contentsOf: url)
+        guard data.count <= limit else { throw PhotoPipelineError.message("文件超过允许的大小") }
+        return (data, url.lastPathComponent)
+    }
+
+    func loadLUT() -> CubeLUT? {
+        let url = documents.appendingPathComponent("LUTs/current.cube")
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? CubeLUT.parse(data, filename: "自定义 LUT.cube")
+    }
+
+    func processPhoto(_ data: Data, filename: String, settings: FilterSettings, lut: CubeLUT?,
+                      expectedWidth: Int = 0, expectedHeight: Int = 0,
+                      existingOriginal: URL? = nil) throws -> ProcessedPhoto {
+        let folder: URL
+        let originalURL: URL
+        if let existingOriginal {
+            folder = existingOriginal.deletingLastPathComponent()
+            originalURL = existingOriginal
+        } else {
+            folder = documents.appendingPathComponent("ZVE10Photos", isDirectory: true)
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let ext = URL(fileURLWithPath: filename).pathExtension.lowercased()
+            let safeExtension = ["jpg", "jpeg", "arw"].contains(ext) ? ext : "bin"
+            originalURL = folder.appendingPathComponent("original." + safeExtension)
+            // Keep the exact received bytes even if decoding/filtering fails.
+            try data.write(to: originalURL, options: .atomic)
+        }
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetStatus(source) == .statusComplete,
+              CGImageSourceGetType(source) as String? == UTType.jpeg.identifier,
+              var properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any],
+              let width = properties[kCGImagePropertyPixelWidth as String] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight as String] as? Int else {
+            throw PhotoPipelineError.message("已保留收到的原文件；滤镜处理需要 JPEG。请将相机设为 JPEG 或 RAW+JPEG，并只传 JPEG")
+        }
+        guard width > 0, height > 0, width <= 20000, height <= 20000,
+              Int64(width) * Int64(height) <= 100_000_000 else {
+            throw PhotoPipelineError.message("照片尺寸超过处理上限，原文件已保留")
+        }
+        if expectedWidth > 0, expectedHeight > 0, (width != expectedWidth || height != expectedHeight) {
+            throw PhotoPipelineError.message("收到的照片尺寸与相机文件信息不一致，原文件已保留")
+        }
+        guard let image = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
+            throw PhotoPipelineError.message("无法解码原尺寸 JPEG，原文件已保留")
+        }
+        let filtered = try FilterEngine.apply(settings, lut: lut, to: image)
+        guard let output = context.createCGImage(filtered, from: filtered.extent.integral, format: .RGBA8,
+                                                colorSpace: FilterEngine.colorSpace) else {
+            throw PhotoPipelineError.message("无法渲染原尺寸照片，原文件已保留")
+        }
+        let exportURL = folder.appendingPathComponent("filtered-" + String(UUID().uuidString.prefix(8)) + ".jpg")
+        guard let destination = CGImageDestinationCreateWithURL(exportURL as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
+            throw PhotoPipelineError.message("无法创建导出文件，原文件已保留")
+        }
+        properties[kCGImagePropertyOrientation as String] = 1
+        properties[kCGImagePropertyPixelWidth as String] = output.width
+        properties[kCGImagePropertyPixelHeight as String] = output.height
+        properties[kCGImageDestinationLossyCompressionQuality as String] = 0.98
+        properties[kCGImageDestinationEmbedThumbnail as String] = false
+        var exif = properties[kCGImagePropertyExifDictionary as String] as? [String: Any] ?? [:]
+        exif[kCGImagePropertyExifPixelXDimension as String] = output.width
+        exif[kCGImagePropertyExifPixelYDimension as String] = output.height
+        properties[kCGImagePropertyExifDictionary as String] = exif
+        var tiff = properties[kCGImagePropertyTIFFDictionary as String] as? [String: Any] ?? [:]
+        tiff[kCGImagePropertyTIFFOrientation as String] = 1
+        properties[kCGImagePropertyTIFFDictionary as String] = tiff
+        CGImageDestinationAddImage(destination, output, properties as CFDictionary)
+        guard CGImageDestinationFinalize(destination) else { throw PhotoPipelineError.message("导出写入失败，原文件已保留") }
+        let recipeURL = exportURL.deletingPathExtension().appendingPathExtension("json")
+        var recipe: [String: Any] = ["preset": settings.preset.rawValue, "intensity": settings.intensity,
+                                     "exposure": settings.exposure, "width": output.width, "height": output.height,
+                                     "sourceFilename": filename]
+        if let lut, settings.preset == .custom {
+            let cubeURL = exportURL.deletingPathExtension().appendingPathExtension("lut-rgba")
+            try lut.rgba.write(to: cubeURL, options: .atomic)
+            recipe["lutTitle"] = lut.title
+            recipe["lutDimension"] = lut.dimension
+            recipe["lutDomainMin"] = lut.domainMin
+            recipe["lutDomainMax"] = lut.domainMax
+        }
+        try JSONSerialization.data(withJSONObject: recipe, options: [.prettyPrinted, .sortedKeys]).write(to: recipeURL, options: .atomic)
+        return ProcessedPhoto(originalURL: originalURL, filteredURL: exportURL,
+                              width: output.width, height: output.height,
+                              filterTitle: settings.preset == .custom ? (lut?.title ?? "LUT") : settings.preset.title)
+    }
+
+    func thumbnail(_ url: URL) -> PreviewFrame? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 1200
+              ] as CFDictionary) else { return nil }
+        return PreviewFrame(image: image)
+    }
+}

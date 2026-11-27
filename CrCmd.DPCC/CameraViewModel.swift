@@ -16,6 +16,34 @@ final class CameraViewModel: ObservableObject {
     @Published var cameraName: String = "(none)"
     @Published var cameraStatus: String = "idle"
     @Published var jpegData: Data = Data()
+    @Published var previewImage: UIImage?
+    @Published var filterSettings = FilterSettings() {
+        didSet {
+            if let data = try? JSONEncoder().encode(filterSettings) { UserDefaults.standard.set(data, forKey: "monitorFilterSettings") }
+            previewRevision += 1
+            renderCurrentPreview()
+        }
+    }
+    @Published var importedLUT: CubeLUT?
+    @Published var photoStatus = "连接相机后自动准备原尺寸 JPEG 接收"
+    @Published var photoReceptionReady = false
+    @Published var isConfiguringPhotos = false
+    @Published var isCapturingPhoto = false
+    @Published var isReceivingPhoto = false
+    @Published var isProcessingPhoto = false
+    @Published var isReadingImport = false
+    @Published var latestPhoto: ProcessedPhoto?
+    @Published var latestPhotoPreview: UIImage?
+    @Published var photoError: String?
+    @Published var automaticallyReceivePhotos = true {
+        didSet {
+            UserDefaults.standard.set(automaticallyReceivePhotos, forKey: "automaticallyReceivePhotos")
+            if automaticallyReceivePhotos, cameraStatus == "connected" { preparePhotoReception() }
+        }
+    }
+    @Published var automaticallySaveToPhotos = false {
+        didSet { UserDefaults.standard.set(automaticallySaveToPhotos, forKey: "automaticallySaveToPhotos") }
+    }
 
     // 2nd line
 	@Published var isLiveview = false
@@ -35,11 +63,30 @@ final class CameraViewModel: ObservableObject {
     // 6th line
     @Published var logText: String = ""
 
-    private let manager = CameraManager()
+    let manager = CameraManager()
+    let imageProcessor = ImageProcessingService()
+    var photoTimer: Timer?
+    var connectionID = UUID()
+    var previewRevision = 0
+    var isRenderingPreview = false
+    var pendingCaptureSettings: FilterSettings?
+    var pendingCaptureLUT: CubeLUT?
+    var recentPhotoIDs: [String] = []
+    var lastPreviewError: String?
     private var lvTimer: Timer?
     private var isLiveviewBusy = false
 
     init() {
+        if let data = UserDefaults.standard.data(forKey: "monitorFilterSettings"),
+           let settings = try? JSONDecoder().decode(FilterSettings.self, from: data) { filterSettings = settings }
+        if UserDefaults.standard.object(forKey: "automaticallyReceivePhotos") != nil {
+            automaticallyReceivePhotos = UserDefaults.standard.bool(forKey: "automaticallyReceivePhotos")
+        }
+        automaticallySaveToPhotos = UserDefaults.standard.bool(forKey: "automaticallySaveToPhotos")
+        Task {
+            importedLUT = await imageProcessor.loadLUT()
+            if filterSettings.preset == .custom, importedLUT == nil { filterSettings.preset = .original }
+        }
         manager.onCameraNameChanged = { [weak self] name in
             DispatchQueue.main.async {
                 self?.cameraName = name
@@ -50,6 +97,13 @@ final class CameraViewModel: ObservableObject {
             DispatchQueue.main.async {
                 self?.stopTimer()
                 self?.cameraStatus = status
+                self?.connectionID = UUID()
+                self?.photoReceptionReady = false
+                self?.isConfiguringPhotos = false
+                self?.isCapturingPhoto = false
+                self?.isReceivingPhoto = false
+                self?.pendingCaptureSettings = nil
+                self?.pendingCaptureLUT = nil
             }
         }
 
@@ -59,6 +113,12 @@ final class CameraViewModel: ObservableObject {
 
         manager.onDpUpdated = { [weak self] in
             self?.updateDPCC()
+        }
+        manager.onPhotoAvailable = { [weak self] in self?.receiveQueuedPhoto() }
+        manager.onCaptureDetected = { [weak self] in
+            guard let self, self.pendingCaptureSettings == nil else { return }
+            self.pendingCaptureSettings = self.filterSettings
+            self.pendingCaptureLUT = self.importedLUT
         }
     }
 
@@ -72,6 +132,7 @@ final class CameraViewModel: ObservableObject {
 	                self.cameraStatus = "connected"
 	                self.outputLog("connected")
 	                self.startTimer()
+                    self.startPhotoMonitoring()
 			    }
 			} else {
 				self.disconnect()
@@ -90,6 +151,7 @@ final class CameraViewModel: ObservableObject {
     }
 
     func startTimer() {
+        lvTimer?.invalidate()
         lvTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
             self?.targetFunc()
         }
@@ -99,19 +161,24 @@ final class CameraViewModel: ObservableObject {
         lvTimer?.invalidate()
         lvTimer = nil
         isLiveviewBusy = false
+        photoTimer?.invalidate()
+        photoTimer = nil
     }
 
     private func targetFunc() {
-        guard isLiveview, !isLiveviewBusy else { return }
+        guard isLiveview, !isLiveviewBusy, !isPhotoBusy, cameraStatus == "connected" else { return }
 
         isLiveviewBusy = true
+        let requestConnection = connectionID
 		manager.liveview() { [weak self] result, lvData in
 		    DispatchQueue.main.async {
 		        guard let self else { return }
+                guard self.connectionID == requestConnection else { return }
 		        self.isLiveviewBusy = false
 
 		        guard self.isLiveview, result, let lvData else { return }
                 self.jpegData = lvData
+                self.renderCurrentPreview()
 		    }
 			return
 		}
@@ -203,20 +270,21 @@ final class CameraViewModel: ObservableObject {
 	}
 
 	func setupCamera() {
-		manager.setupCamera(nil)
+        preparePhotoReception()
 	}
 
 	func capture() {
-		manager.capture(nil)
+        captureFilteredPhoto()
 	}
 
-    private func outputLog(_ line: String) {
+    func outputLog(_ line: String) {
 		//guard let self = self else { return }
         DispatchQueue.main.async {
             if self.logText.isEmpty {
                 self.logText = line
             } else {
                 self.logText += "\n" + line
+                if self.logText.count > 20000 { self.logText = String(self.logText.suffix(16000)) }
             }
             print(line)
         }

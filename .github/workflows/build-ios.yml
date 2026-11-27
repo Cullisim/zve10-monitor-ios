@@ -6,6 +6,7 @@ on:
     paths:
       - 'CrCmd.DPCC/**'
       - 'CrCmd DPCC.xcodeproj/**'
+      - 'Tests/**'
       - '.github/workflows/build-ios.yml'
   workflow_dispatch:
 
@@ -27,6 +28,17 @@ jobs:
 
       - name: Show Xcode version
         run: xcodebuild -version
+
+      - name: Test original-photo and filter pipeline
+        run: |
+          set -euo pipefail
+          xcrun swiftc -swift-version 5 -parse-as-library -O \
+            CrCmd.DPCC/PhotoTypes.swift \
+            CrCmd.DPCC/CubeLUT.swift \
+            CrCmd.DPCC/ImageProcessingService.swift \
+            Tests/PhotoPipelineTests.swift \
+            -o "$RUNNER_TEMP/PhotoPipelineTests"
+          "$RUNNER_TEMP/PhotoPipelineTests"
 
       - name: Build unsigned iPhone app
         run: |
@@ -54,6 +66,8 @@ jobs:
           landscape = {"UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"}
           for key in ("UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~iphone"):
               assert landscape.issubset(info.get(key, [])), f"Missing landscape support: {key}"
+          assert info.get("NSPhotoLibraryAddUsageDescription"), "Missing add-only Photos usage description"
+          assert info.get("UIFileSharingEnabled") and info.get("LSSupportsOpeningDocumentsInPlace"), "Photo exports must be available in Files"
           print("Verified landscape orientations in built Info.plist:", info["CFBundleShortVersionString"])
           PY
 

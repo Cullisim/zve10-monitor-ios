@@ -7,9 +7,16 @@ An experimental full-screen monitor based on [sohtamei/CrCmd.DPCC.ios](https://g
 - The default fit mode keeps the complete camera frame visible. Use **铺满屏幕** to fill the display by cropping the edges, and **完整画面** to return to fit.
 - Closing the monitor restores the previous interface orientation.
 - Reuses the existing USB/PTP camera session.
+- Live filters (original, warm, clear, fade, process, noir), strength/exposure adjustment, and importing standard 2–64 point 3D `.cube` LUTs.
+- Receives the camera's queued full-size JPEG after an app/camera shutter press; uses the same filter graph for preview and full-resolution export.
+- Retains exact received original files, preserves JPEG pixel dimensions and camera EXIF (normalizing orientation), and supports reprocessing, Files sharing, and add-only Photos saving.
 - GitHub Actions builds an unsigned IPA on source changes to `main`, or on manual request.
 
-The upstream App Store version and modified version 1.1 have connected to an original ZV-E10 and displayed live view on an iPhone 16 Pro. Version 1.1 could remain in portrait when opening full screen. Version 1.2 adds an explicit landscape request and fit/fill controls; these new behaviors still require device validation. It does not yet add filters or automatic full-resolution photo transfer.
+The upstream App Store version and modified version 1.1 have connected to an original ZV-E10 and displayed live view on an iPhone 16 Pro. Version 1.1 could remain in portrait when opening full screen. Version 1.2 adds an explicit landscape request and fit/fill controls. Version 1.3 adds the filter and original-JPEG processing pipeline; real-camera photo-transfer and new UI behavior require device validation. RAW development and writing custom-filtered files back to the camera SD card are outside this version.
+
+The receiver requests **PC+Camera**, **PC Save Image Size: Original**, and **RAW+J PC Save Img: JPEG Only** when the camera exposes these controls. If preparation fails, use the camera's still-photo mode, set these options in its PC Remote menu, and tap **重新检查**. An actual received file is checked against its PTP object length and dimensions; no preview screenshot or artificial upscaling is used as a fallback.
+
+GitHub Actions runs native Core Image tests on macOS before the iPhone build, including a 6000×4000 JPEG export, EXIF orientation, source-file preservation, identity/non-identity LUT behavior, truncated PTP data, and invalid inputs.
 
 [First successful build and IPA artifact](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/45953417885) · [All builds](https://github.com/Cullisim/zve10-monitor-ios/actions)
 

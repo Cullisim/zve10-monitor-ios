@@ -8,6 +8,8 @@ final class CameraManager: NSObject {
     var onStatusChanged: ((String) -> Void)?
     var onLog: ((String) -> Void)?
     var onDpUpdated: (() -> Void)?
+    var onPhotoAvailable: (() -> Void)?
+    var onCaptureDetected: (() -> Void)?
 
     private let browser = ICDeviceBrowser()
     private var camera: ICCameraDevice?
@@ -17,6 +19,21 @@ final class CameraManager: NSObject {
     private var cameraStatus: String = ""
     private var dpParams: [Param] = []
     private var ccList: Data = Data()
+    private struct Command {
+        let id = UUID()
+        let code: PTP_OC
+        let params: [UInt32]
+        let data: Data?
+        let completion: ((Bool, Data?) -> Void)?
+    }
+    private var commands: [Command] = []
+    private var activeCommand: UUID?
+    private var activeCommandCompletion: ((Bool, Data?) -> Void)?
+    private var commandTimeout: DispatchWorkItem?
+    private var transportUsable = true
+    private var isFetchingProperties = false
+    private var propertyCompletions: [(Bool) -> Void] = []
+    private var needsFullPropertyRefresh = false
 
     private var PTPOperation_cb: ((Bool) -> Void)?
     private var PTPOperation_timeout: DispatchWorkItem?
@@ -112,6 +129,62 @@ final class CameraManager: NSObject {
     func sendCommand(opCode: PTP_OC, params: [UInt32], outData: Data?,
                      completion: ((Bool, Data?) -> Void)?)
     {
+        guard transportUsable, commands.count < 128 else { completion?(false, nil); return }
+        commands.append(Command(code: opCode, params: params, data: outData, completion: completion))
+        startNextCommand()
+    }
+
+    private func startNextCommand() {
+        guard activeCommand == nil, !commands.isEmpty, transportUsable else { return }
+        let command = commands.removeFirst()
+        activeCommand = command.id
+        activeCommandCompletion = command.completion
+        let timeout = DispatchWorkItem { [weak self] in
+            guard let self, self.activeCommand == command.id else { return }
+            self.transportUsable = false
+            self.activeCommand = nil
+            self.activeCommandCompletion = nil
+            self.commandTimeout = nil
+            let waiting = self.commands
+            self.commands.removeAll()
+            command.completion?(false, nil)
+            waiting.forEach { $0.completion?(false, nil) }
+            self.updateStatus("传输超时，请断开相机后重新连接")
+        }
+        commandTimeout = timeout
+        let seconds: Double = command.code == .GetObject && command.params.first != 0xFFFFC002 ? 90 : 12
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: timeout)
+        performCommand(opCode: command.code, params: command.params, outData: command.data) { [weak self] ok, data in
+            DispatchQueue.main.async {
+                guard let self, self.activeCommand == command.id else { return }
+                self.commandTimeout?.cancel()
+                self.commandTimeout = nil
+                self.activeCommand = nil
+                self.activeCommandCompletion = nil
+                command.completion?(ok, data)
+                self.startNextCommand()
+            }
+        }
+    }
+
+    private func cancelCommandQueue() {
+        transportUsable = false
+        commandTimeout?.cancel()
+        commandTimeout = nil
+        let active = activeCommandCompletion
+        activeCommandCompletion = nil
+        activeCommand = nil
+        let waiting = commands
+        commands.removeAll()
+        active?(false, nil)
+        waiting.forEach { $0.completion?(false, nil) }
+        finishPTPOperation(false)
+        dpParams.removeAll()
+    }
+
+    private func performCommand(opCode: PTP_OC, params: [UInt32], outData: Data?,
+                                completion: ((Bool, Data?) -> Void)?)
+    {
         if activeConnectionMode == .ip {
             guard let ptpIPConnection else {
                 log("sendCommand(): no PTP-IP connection")
@@ -163,7 +236,12 @@ final class CameraManager: NSObject {
             //self.log("RECV INDATA RAW \(inData.hexDump())")
 
             do {
-                /*let parsed*/_ = try PTPParser.parseContainer(response)
+                let parsed = try PTPParser.parseContainer(response)
+                guard parsed.type == PTPContainerType.response.rawValue, parsed.code == 0x2001 else {
+                    self.log("PTP response error: 0x\(self.hex16(parsed.code)) for 0x\(self.hex16(opCode.rawValue))")
+                    completion?(false, nil)
+                    return
+                }
                 //self.log("RECV PASS code=0x\(self.hex16(parsed.code)) params=[\(parsed.params.map { "0x" + self.hex32($0) }.joined(separator: ", "))]")
 
                 completion?(true, inData)
@@ -176,6 +254,7 @@ final class CameraManager: NSObject {
 
     func connectSequence(mode: CameraConnectionMode, ipAddress: String, completion: ((Bool) -> Void)?) {
         log("connectSequence(): begin")
+        transportUsable = true
         activeConnectionMode = mode
 
         let open: (@escaping (Bool) -> Void) -> Void = { [weak self] done in
@@ -218,6 +297,7 @@ final class CameraManager: NSObject {
 
     func disconnectSequence(completion: ((Bool) -> Void)?) {
         log("disconnectSequence(): begin")
+        cancelCommandQueue()
         switch activeConnectionMode {
         case .usb:
             closeSession(completion)
@@ -226,165 +306,123 @@ final class CameraManager: NSObject {
         }
     }
 
-    func getAllDP() {
-
-        self.sendCommand(opCode: PTP_OC.SDIO_GetAllExtDevicePropInfo, params: [1/*onlyDiff*/], outData: nil) { [weak self] result, inData in
+    func getAllDP(onlyDiff: Bool = true, completion: ((Bool) -> Void)? = nil) {
+        if let completion { propertyCompletions.append(completion) }
+        guard !isFetchingProperties else {
+            if !onlyDiff { needsFullPropertyRefresh = true }
+            return
+        }
+        isFetchingProperties = true
+        sendCommand(opCode: .SDIO_GetAllExtDevicePropInfo, params: [onlyDiff ? 1 : 0], outData: nil) { [weak self] ok, data in
             guard let self else { return }
-            guard result else { return }
-
-            guard let inData else { return }
-
-            //self.log("\(inData.hexDump())")
-
-            let recvSize = inData.count
-            let propNum = PTPParser.readUInt32LE(inData, offset: 0)
-            _ = propNum
-
-            var dp = 8
-
-            while dp < recvSize {
-                
-                let pcode = PTPParser.readUInt16LE(inData, offset: dp)
-                dp += 2
-
-                let datatype = PTP_DT(rawValue: PTPParser.readUInt16LE(inData, offset: dp)) ?? .UNDEF
-                dp += 2
-
-                guard dp < recvSize else { break }
-                let getset = inData[dp]
-                dp += 1
-
-                guard dp < recvSize else { break }
-                let isenabled = inData[dp]
-                dp += 1
-
-                let factory = getVariableVal(datatype, inData, &dp)
-                _ = factory
-
-                let current = getVariableVal(datatype, inData, &dp)
-
-                guard dp < recvSize else { break }
-                let formflag = Formflag(rawValue: Int(inData[dp])) ?? .None
-                dp += 1
-
-                var index = dpParams.count
-
-                let dp_enum = DPC(rawValue: pcode) ?? .UNDEF
-
-                if dp_enum != DPC.UNDEF {
-	                if dp_enum == PTPOperation_dp {
-	                	if dp_enum != DPC.Focus_Indication {
-							finishPTPOperation(true)
-		                } else if current == 0x02 || current == 0x06 { // Focused_AF_S, Focused_AF_C
-							finishPTPOperation(true)
-						}
-					}
-
-                    var updated: Bool = false
-
-                    for i in 0..<dpParams.count {
-                        if dpParams[i].pcode == pcode {
-                            index = i
-                            break
-                        }
-                    }
-
-                    if index == dpParams.count {
-                        let newParam = Param(pcode: pcode)
-                        dpParams.append(newParam)
-                        updated = true
-                    } else if dpParams[index].current != current {
-                        updated = true
-                    }
-
-                    if updated {
-                        log(String(format: "  %04X:%@=%d", Int(pcode), String(describing: dp_enum), Int(current)))
-                    }
-
-                	dpParams[index].modeRW = .Invalid
-                    switch isenabled {		// 0-invalid, 1-R/W, 2-R
-                    case 0:
-						break
-					case 1:
-	                    switch getset {		// 0-R, 1-R/W
-	                    case 0:
-	                    	dpParams[index].modeRW = .R
-	                    case 1:
-	                    	dpParams[index].modeRW = .RW
-						default:
-							break
-						}
-                    case 2:
-                    	dpParams[index].modeRW = .R
-					default:
-						break
-					}
-
-                    dpParams[index].datatype = datatype
-                    dpParams[index].current = current
-                    dpParams[index].formflag = formflag
-                    dpParams[index].currentIndex = 0
-                    dpParams[index].enums.removeAll()
+            var success = false
+            defer {
+                self.isFetchingProperties = false
+                if self.needsFullPropertyRefresh, self.transportUsable {
+                    self.needsFullPropertyRefresh = false
+                    self.getAllDP(onlyDiff: false)
+                } else {
+                    self.needsFullPropertyRefresh = false
+                    let callbacks = self.propertyCompletions
+                    self.propertyCompletions.removeAll()
+                    callbacks.forEach { $0(success) }
                 }
-
-                switch formflag {
-                case .None:
-                    break
-
-                case .Range:
-                    if dp_enum != DPC.UNDEF {
-                        dpParams[index].enums = Array(repeating: 0, count: 3)
-                    }
-                    for i in 0..<3 {
-                        let data = getVariableVal(datatype, inData, &dp)
-                        if dp_enum != DPC.UNDEF {
-                            dpParams[index].enums[i] = data
-                        }
-                    }
-
-                case .Enum:
-                    var num = PTPParser.readUInt16LE(inData, offset: dp)
-                    dp += 2
-
-                    for _ in 0..<num {
-                        _ = getVariableVal(datatype, inData, &dp)
-                    }
-
-                    num = PTPParser.readUInt16LE(inData, offset: dp)
-                    dp += 2
-
-                    if dp_enum != DPC.UNDEF {
-                        dpParams[index].enums = Array(repeating: 0, count: Int(num))
-                    }
-
-                    for i in 0..<Int(num) {
-                        let data = getVariableVal(datatype, inData, &dp)
-                        if dp_enum != DPC.UNDEF {
-                            dpParams[index].enums[i] = data
-                            if data == current {
-                                dpParams[index].currentIndex = i
-                            }
-                        }
-                    }
-                }
-            /*
-                if updated {
-                    log(String(
-                            format: "%04x:%@, %d,%d,%d,%d, %ld,%ld",
-                            Int(pcode),
-                            String(describing: dp_enum),
-                            Int(datatype),
-                            Int(getset),
-                            Int(isenabled),
-                            Int(formflag),
-                            dpParams[index].currentIndex,
-                            Int(current)
-                        )
-                    )
-                }
-            */
             }
-	        onDpUpdated?()
+            guard ok, let data else { return }
+            do {
+                let records = try SonyPropertyRecord.decode(data)
+                var completesOperation = false
+                var photoReady = false
+                for record in records {
+                    guard let code = DPC(rawValue: record.code) else { continue }
+                    let index: Int
+                    if let found = self.dpParams.firstIndex(where: { $0.pcode == record.code }) {
+                        index = found
+                    } else {
+                        index = self.dpParams.count
+                        self.dpParams.append(Param(pcode: record.code))
+                    }
+                    var value = self.dpParams[index]
+                    value.datatype = PTP_DT(rawValue: record.type) ?? .UNDEF
+                    value.current = record.current
+                    value.formflag = Formflag(rawValue: Int(record.form)) ?? .None
+                    value.enums = record.choices
+                    value.currentIndex = record.choices.firstIndex(of: record.current) ?? 0
+                    value.modeRW = record.enabled == 2 ? .R : (record.enabled == 1 ? (record.getSet == 1 ? .RW : .R) : .Invalid)
+                    self.dpParams[index] = value
+                    if code == self.PTPOperation_dp {
+                        completesOperation = code != .Focus_Indication || record.current == 2 || record.current == 6
+                    }
+                    if code == .Shooting_File_Info, record.current > 0x8000, record.current & 0xFF > 0 {
+                        photoReady = true
+                    }
+                }
+                success = true
+                if completesOperation { self.finishPTPOperation(true) }
+                self.onDpUpdated?()
+                if photoReady { self.onPhotoAvailable?() }
+            } catch { self.log("Camera property decode: \(error.localizedDescription)") }
+        }
+    }
+
+    func prepareOriginalPhotoReception(completion: @escaping (Bool, String) -> Void) {
+        getAllDP(onlyDiff: false) { [weak self] ok in
+            guard let self, ok else { completion(false, "无法读取相机设置，请重新连接"); return }
+            var settings: [(UInt16, Int64)] = [
+                (DPC.Remote_Save_Image_Size.rawValue, 1)
+            ]
+            if let format = self.getDPCC(DPC.RAW_J_PC_Save_Image.rawValue), format.current != 0 {
+                settings.append((DPC.RAW_J_PC_Save_Image.rawValue, 2))
+            }
+            settings.append((DPC.Still_Image_Save_Destination.rawValue, 0x11))
+            self.applyPhotoSettings(settings, index: 0) { ok in
+                guard ok else {
+                    completion(false, "请在相机电脑遥控功能中设置：PC+相机、原始尺寸、仅JPEG，再点重新检查")
+                    return
+                }
+                self.getAllDP(onlyDiff: false) { refreshed in
+                    let ready = refreshed && self.getDPCC(DPC.Remote_Save_Image_Size.rawValue)?.current == 1
+                        && self.getDPCC(DPC.Still_Image_Save_Destination.rawValue)?.current == 0x11
+                    completion(ready, ready ? "原尺寸 JPEG 接收已就绪，相机同时保留照片" : "尚未确认原始尺寸，请检查相机电脑遥控设置")
+                }
+            }
+        }
+    }
+
+    private func applyPhotoSettings(_ settings: [(UInt16, Int64)], index: Int, completion: @escaping (Bool) -> Void) {
+        guard index < settings.count else { completion(true); return }
+        let (code, desired) = settings[index]
+        guard let property = getDPCC(code) else { completion(false); return }
+        if property.current == desired {
+            applyPhotoSettings(settings, index: index + 1, completion: completion)
+            return
+        }
+        guard property.modeRW == .RW, property.enums.isEmpty || property.enums.contains(desired) else {
+            completion(false)
+            return
+        }
+        setDP_wait(code, desired) { [weak self] ok in
+            guard let self, ok else { completion(false); return }
+            self.applyPhotoSettings(settings, index: index + 1, completion: completion)
+        }
+    }
+
+    func downloadQueuedPhoto(completion: @escaping (Result<(Data, PhotoObjectInfo), Error>) -> Void) {
+        sendCommand(opCode: .GetObjectInfo, params: [0xFFFFC001], outData: nil) { [weak self] ok, data in
+            guard let self, ok, let data else {
+                completion(.failure(PhotoPipelineError.message("读取相机照片信息失败，请确认相机已设为 PC+相机")))
+                return
+            }
+            do {
+                let info = try PhotoObjectInfo(data: data)
+                self.sendCommand(opCode: .GetObject, params: [0xFFFFC001], outData: nil) { ok, bytes in
+                    guard ok, let bytes, bytes.count == info.byteCount else {
+                        completion(.failure(PhotoPipelineError.message("照片传输未完成，未使用预览图替代；请重新拍摄或检查连接")))
+                        return
+                    }
+                    completion(.success((bytes, info)))
+                }
+            } catch { completion(.failure(error)) }
         }
     }
 
@@ -505,8 +543,8 @@ final class CameraManager: NSObject {
     	setDP_wait(DPC.Position_Key_Setting.rawValue, 1) { [weak self] result in
 			if result { self?.log("  D25A:Position_Key_Setting=1(PC remote)") }
 
-	    	self?.setDP_wait(DPC.Still_Image_Save_Destination.rawValue, 0x10/*camera*/) { [weak self] result in
-			if result { self?.log("  D222:Still_Image_Save_Destination=0x10(camera)") }
+            self?.setDP_wait(DPC.Still_Image_Save_Destination.rawValue, 0x11/*PC+camera*/) { [weak self] result in
+			if result { self?.log("  D222:Still_Image_Save_Destination=0x11(PC+camera)") }
 
 		    	self?.setDP_wait(DPC.USB_Power_Supply.rawValue, 1/*off*/) { [weak self] result in
 					if result { self?.log("  D150:USB_Power_Supply=1(off)") }
@@ -709,6 +747,8 @@ final class CameraManager: NSObject {
             if parsed.code == PTP_SDIE.DevicePropChanged.rawValue {
                 getAllDP()
             }
+            if parsed.code == PTP_SDIE.CapturedEvent.rawValue { onCaptureDetected?() }
+            if parsed.code == PTP_SDIE.ObjectAdded.rawValue { getAllDP(onlyDiff: false) }
         } catch {
             log("PTP EVENT PARSE ERROR: \(error)")
         }
@@ -750,6 +790,7 @@ extension CameraManager: ICDeviceBrowserDelegate {
         log("didRemove device: \(device.name ?? "unknown")")
 
         if let cam = device as? ICCameraDevice, cam == camera {
+            cancelCommandQueue()
             camera = nil
             updateCameraName("(none)")
             updateStatus("camera removed")
@@ -786,6 +827,7 @@ extension CameraManager: ICDeviceDelegate, ICCameraDeviceDelegate {
     func device(_ device: ICDevice, didEncounterError error: (any Error)?) {
         if let error {
             log("device error: \(error.localizedDescription)")
+            cancelCommandQueue()
             updateStatus("device error")
         }
     }

@@ -340,7 +340,7 @@ final class PTPIPConnection {
         startNextOperation()
     }
 
-    private func scheduleOperationTimeout(transactionID: UInt32) {
+    private func scheduleOperationTimeout(transactionID: UInt32, seconds: Double) {
         operationTimeout?.cancel()
         let timeout = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -348,7 +348,7 @@ final class PTPIPConnection {
             self.finishOperation(false, nil, "PTP-IP operation timeout")
         }
         operationTimeout = timeout
-        queue.asyncAfter(deadline: .now() + 5.0, execute: timeout)
+        queue.asyncAfter(deadline: .now() + seconds, execute: timeout)
     }
 
     private func cancelConnections() {
@@ -375,7 +375,8 @@ final class PTPIPConnection {
         let transactionID = nextTransactionID
         nextTransactionID += 1
         pendingOperation = PendingOperation(transactionID: transactionID, completion: operation.completion)
-        scheduleOperationTimeout(transactionID: transactionID)
+        let timeoutSeconds: Double = operation.opCode == PTP_OC.GetObject.rawValue && operation.params.first != 0xFFFFC002 ? 90 : 12
+        scheduleOperationTimeout(transactionID: transactionID, seconds: timeoutSeconds)
 
         let request = makeOperationRequest(
             opCode: operation.opCode,
