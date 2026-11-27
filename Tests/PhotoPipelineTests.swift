@@ -29,8 +29,8 @@ struct PhotoPipelineTests {
         return Data(lines.joined(separator: "\n").utf8)
     }
 
-    static func jpeg(width: Int, height: Int, orientation: Int = 1) throws -> Data {
-        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+    static func jpeg(width: Int, height: Int, orientation: Int = 1, space: CGColorSpace? = nil) throws -> Data {
+        let colorSpace = space ?? CGColorSpace(name: CGColorSpace.sRGB)!
         let bitmap = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
         let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                bytesPerRow: width * 4, space: colorSpace, bitmapInfo: bitmap)!
@@ -133,13 +133,81 @@ struct PhotoPipelineTests {
         print("PASS: LUT validation, channel order, color-space mapping, and strength")
     }
 
+    static func pixels(_ image: CGImage) -> [UInt8] {
+        var result = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = CIContext(options: [.workingColorSpace: FilterEngine.colorSpace])
+        result.withUnsafeMutableBytes { bytes in
+            context.render(CIImage(cgImage: image), toBitmap: bytes.baseAddress!, rowBytes: image.width * 4,
+                           bounds: CGRect(x: 0, y: 0, width: image.width, height: image.height),
+                           format: .RGBA8, colorSpace: FilterEngine.colorSpace)
+        }
+        return result
+    }
+
+    static func decodedImage(_ url: URL) -> CGImage {
+        let source = CGImageSourceCreateWithURL(url as CFURL, nil)!
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)!
+    }
+
+    static func testSaveTracking() throws {
+        var tracker = PhotoSaveTracker()
+        let key = "capture-1/filtered-1.jpg"
+        try check(tracker.begin(key), "first automatic save may begin")
+        try check(!tracker.begin(key), "manual save cannot duplicate an in-flight automatic save")
+        tracker.finish(key, succeeded: false)
+        try check(!tracker.isSaved(key) && tracker.begin(key), "permission or save failure remains retryable")
+        tracker.finish(key, succeeded: true)
+        try check(tracker.isSaved(key) && !tracker.begin(key), "successful export is not added to Photos twice")
+        let restored = PhotoSaveTracker(savedIdentifiers: tracker.savedIdentifiers)
+        try check(restored.isSaved(key), "successful save IDs survive app restart")
+        print("PASS: automatic/manual save deduplication, failure retry, and saved-state persistence")
+    }
+
+    static func testPreviewConsistency(_ processor: ImageProcessingService) async throws {
+        let invert = try CubeLUT.parse(cube(inverted: true), filename: "capture.cube")
+        for colorSpace in [FilterEngine.colorSpace, CGColorSpace(name: CGColorSpace.adobeRGB1998)!] {
+            let data = try jpeg(width: 320, height: 200, space: colorSpace)
+            let thumbnails = try await processor.filterThumbnails(data, settings: FilterSettings(), lut: invert)
+            try check(thumbnails.count == 7 && thumbnails.values.allSatisfy { max($0.image.width, $0.image.height) <= 160 },
+                      "live filter strip renders every preset at a bounded thumbnail size")
+            for preset in FilterPreset.allCases {
+                var futureSettings = FilterSettings(preset: preset, intensity: 0.7, exposure: 0.25)
+                let cube = preset == .custom ? invert : nil
+                let preview = try await processor.renderPreview(data, settings: futureSettings, lut: cube)
+                let look = CaptureLook(recipe: FilterRecipe(settings: futureSettings, lut: cube),
+                                       referenceFrame: preview, capturedAt: Date())
+                // The user selects another look while this photo is transferring.
+                futureSettings.preset = preset == .mono ? .warm : .mono
+                futureSettings.intensity = 0.1
+                futureSettings.exposure = -1
+                let photo = try await processor.processPhoto(data, filename: "capture.jpg", look: look)
+                try check(photo.settings == look.recipe.settings && photo.filterTitle == (preset == .custom ? invert.title : preset.title),
+                          "capture uses its immutable recipe after the UI changes")
+                let before = pixels(preview.image), after = pixels(decodedImage(photo.filteredURL))
+                try check(before.count == after.count, "preview/export reference dimensions")
+                var error = 0
+                for index in before.indices where index % 4 != 3 { error += abs(Int(before[index]) - Int(after[index])) }
+                let meanError = Double(error) / Double(before.count / 4 * 3)
+                try check(meanError < 2.5, "\(preset.rawValue): preview/export color error \(meanError) exceeds JPEG tolerance")
+                guard let referenceURL = photo.referencePreviewURL else { throw PhotoPipelineError.message("TEST FAILED: missing capture reference") }
+                try check(pixels(decodedImage(referenceURL)) == before, "saved capture reference preserves displayed pixels losslessly")
+                let recipeData = try Data(contentsOf: photo.filteredURL.deletingPathExtension().appendingPathExtension("json"))
+                let record = try JSONSerialization.jsonObject(with: recipeData) as! [String: Any]
+                try check(record["preset"] as? String == preset.rawValue && record["outputColorSpace"] as? String == "sRGB", "recorded recipe and output profile")
+            }
+        }
+        print("PASS: all 7 looks match preview/export within JPEG tolerance for sRGB and Adobe RGB inputs; capture reference and recipe remain fixed")
+    }
+
     static func main() async throws {
         try testProtocol()
         try testLUT()
+        try testSaveTracking()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ZVE10-pipeline-tests-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let processor = ImageProcessingService(documents: folder)
+        try await testPreviewConsistency(processor)
         let source = try jpeg(width: 6000, height: 4000)
         let photo = try await processor.processPhoto(source, filename: "DSC00001.JPG", settings: FilterSettings(preset: .warm), lut: nil,
                                                     expectedWidth: 6000, expectedHeight: 4000)

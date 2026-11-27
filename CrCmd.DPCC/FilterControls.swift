@@ -4,6 +4,7 @@ import UIKit
 
 struct FilterControls: View {
     @ObservedObject var viewModel: CameraViewModel
+    var showsPresetSelection = true
     @State private var isImporting = false
     @State private var importIsLUT = true
     @State private var showsPhoto = false
@@ -11,22 +12,7 @@ struct FilterControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("滤镜与原图").font(.headline)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(FilterPreset.allCases) { preset in
-                        Button {
-                            viewModel.filterSettings.preset = preset
-                        } label: {
-                            Text(preset.title)
-                                .padding(.horizontal, 14).padding(.vertical, 9)
-                                .background(viewModel.filterSettings.preset == preset ? Color.accentColor : Color.secondary.opacity(0.15), in: Capsule())
-                                .foregroundStyle(viewModel.filterSettings.preset == preset ? Color.white : Color.primary)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(preset == .custom && viewModel.importedLUT == nil)
-                    }
-                }
-            }
+            if showsPresetSelection { LiveFilterPicker(viewModel: viewModel, showsStrength: false) }
             if let lut = viewModel.importedLUT, viewModel.filterSettings.preset == .custom {
                 Text(lut.title).font(.caption).foregroundStyle(.secondary)
             }
@@ -59,8 +45,12 @@ struct FilterControls: View {
             .disabled(viewModel.isPhotoBusy)
 
             Toggle("拍照后自动接收原图并套用滤镜", isOn: $viewModel.automaticallyReceivePhotos)
-                .disabled(viewModel.isPhotoBusy)
+                .disabled(viewModel.isPhotoBusy || viewModel.isWaitingForPhoto)
             Toggle("导出后同时保存到系统相册", isOn: $viewModel.automaticallySaveToPhotos)
+            Toggle("拍摄后短暂回看实际成片", isOn: $viewModel.automaticallyReviewPhotos)
+            if viewModel.libraryPermissionDenied {
+                Button("开启相册权限") { viewModel.openPhotoPermissionSettings() }
+            }
             HStack(alignment: .top) {
                 if viewModel.isPhotoBusy { ProgressView().controlSize(.small) }
                 Text(viewModel.photoStatus).font(.caption).frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +80,7 @@ struct FilterControls: View {
                     }
                 }.buttonStyle(.plain)
             }
-            Text("滤镜作用于手机预览和导出照片；相机 SD 卡保留相机原文件。首版处理原尺寸 JPEG，RAW+JPEG 请只传 JPEG。")
+            Text("点击滤镜即可持续预览。拍摄时锁定效果，导出统一使用 sRGB JPEG；相机 SD 卡保留原文件。RAW+JPEG 请只传 JPEG。")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .fileImporter(isPresented: $isImporting,
@@ -104,41 +94,84 @@ struct FilterControls: View {
     }
 }
 
+private enum PhotoComparison: String, CaseIterable, Identifiable {
+    case result = "最终成片", preview = "拍摄时预览", original = "原片"
+    var id: String { rawValue }
+}
+
 struct PhotoReview: View {
     @ObservedObject var viewModel: CameraViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var share: PhotoShareItem?
+    @State private var comparison = PhotoComparison.result
+    @State private var comparisonImage: UIImage?
+
+    private var comparisonURL: URL? {
+        guard let photo = viewModel.latestPhoto else { return nil }
+        switch comparison {
+        case .result: return photo.filteredURL
+        case .preview: return photo.referencePreviewURL
+        case .original: return photo.originalURL
+        }
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    if let image = viewModel.latestPhotoPreview {
+                    Picker("对照", selection: $comparison) {
+                        ForEach(PhotoComparison.allCases.filter { $0 != .preview || viewModel.latestPhoto?.referencePreviewURL != nil }) {
+                            Text($0.rawValue).tag($0)
+                        }
+                    }.pickerStyle(.segmented)
+                    if let image = comparison == .result ? viewModel.latestPhotoPreview : comparisonImage {
                         Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 440)
+                    } else { ProgressView().frame(height: 180) }
+                    if comparison == .preview {
+                        Text("这是拍摄时实际显示的滤镜画面，用于对照色调；预览分辨率低于原图。")
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                     if let photo = viewModel.latestPhoto {
                         Text("\(photo.width) × \(photo.height) · \(photo.filterTitle)").font(.headline)
-                        Button("保存滤镜图到系统相册") { viewModel.saveLatestPhotoToLibrary() }
-                            .buttonStyle(.borderedProminent)
+                        Label(viewModel.isLatestPhotoSaved ? "已自动保存到相册" : viewModel.isSavingLatestPhoto ? "正在保存到相册…" : "已保存在文件中",
+                              systemImage: viewModel.isLatestPhotoSaved ? "checkmark.circle.fill" : "folder")
+                            .font(.subheadline)
+                        Button(viewModel.isLatestPhotoSaved ? "已保存到系统相册" : "保存滤镜图到系统相册") {
+                            viewModel.saveLatestPhotoToLibrary()
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(viewModel.isLatestPhotoSaved || viewModel.isSavingLatestPhoto)
+                        if viewModel.libraryPermissionDenied {
+                            Button("开启相册权限") { viewModel.openPhotoPermissionSettings() }
+                        }
                         HStack {
                             Button("分享滤镜图") { share = PhotoShareItem(url: photo.filteredURL) }
                             Spacer()
                             Button("分享原文件") { share = PhotoShareItem(url: photo.originalURL) }
+                        }.buttonStyle(.bordered)
+                        DisclosureGroup("重新处理原片") {
+                            Button("按当前滤镜另存一张") { viewModel.reprocessLatestPhoto() }
+                                .disabled(viewModel.isPhotoBusy)
+                                .padding(.top, 8)
                         }
-                        .buttonStyle(.bordered)
-                        Button("按当前滤镜重新导出") { viewModel.reprocessLatestPhoto() }
-                            .disabled(viewModel.isPhotoBusy)
                         Text(viewModel.photoStatus).font(.caption)
                         if let error = viewModel.photoError { Text(error).font(.caption).foregroundStyle(.red) }
-                        Text("原文件与导出图也可在“文件 → 我的 iPhone → ZV-E10 Monitor → ZVE10Photos”中找到。重新导出始终使用原文件，不会反复处理上一张滤镜图。")
+                        Text("原片与成片也在“文件 → 我的 iPhone → ZV-E10 Monitor → ZVE10Photos”。相册未授权时仍会保留文件，之后可以重试保存。")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }.padding()
             }
-            .navigationTitle("原尺寸照片")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("成片与预览对照").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } } }
         }
+        .task(id: comparisonURL) {
+            comparisonImage = nil
+            guard comparison != .result, let url = comparisonURL else { return }
+            let frame = await viewModel.imageProcessor.thumbnail(url)
+            guard !Task.isCancelled else { return }
+            comparisonImage = frame.map { UIImage(cgImage: $0.image) }
+        }
+        .onChange(of: viewModel.latestPhoto?.filteredURL) { _, _ in comparison = .result }
         .sheet(item: $share) { PhotoShareSheet(url: $0.url) }
     }
 }

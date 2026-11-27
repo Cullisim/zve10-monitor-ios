@@ -84,6 +84,23 @@ actor ImageProcessingService {
         return PreviewFrame(image: cgImage)
     }
 
+    func filterThumbnails(_ data: Data, settings: FilterSettings, lut: CubeLUT?) throws -> [FilterPreset: PreviewFrame] {
+        guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]) else { return [:] }
+        let scale = min(1, 160 / max(source.extent.width, source.extent.height))
+        let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        var results: [FilterPreset: PreviewFrame] = [:]
+        for preset in FilterPreset.allCases where preset != .custom || lut != nil {
+            var sample = settings
+            sample.preset = preset
+            let filtered = try FilterEngine.apply(sample, lut: lut, to: small)
+            if let image = context.createCGImage(filtered, from: filtered.extent.integral,
+                                               format: .RGBA8, colorSpace: FilterEngine.colorSpace) {
+                results[preset] = PreviewFrame(image: image)
+            }
+        }
+        return results
+    }
+
     func importLUT(data: Data, filename: String) throws -> CubeLUT {
         let cube = try CubeLUT.parse(data, filename: filename)
         let folder = documents.appendingPathComponent("LUTs", isDirectory: true)
@@ -111,6 +128,15 @@ actor ImageProcessingService {
     func processPhoto(_ data: Data, filename: String, settings: FilterSettings, lut: CubeLUT?,
                       expectedWidth: Int = 0, expectedHeight: Int = 0,
                       existingOriginal: URL? = nil) throws -> ProcessedPhoto {
+        try processPhoto(data, filename: filename, look: CaptureLook(recipe: FilterRecipe(settings: settings, lut: lut)),
+                         expectedWidth: expectedWidth, expectedHeight: expectedHeight, existingOriginal: existingOriginal)
+    }
+
+    func processPhoto(_ data: Data, filename: String, look: CaptureLook,
+                      expectedWidth: Int = 0, expectedHeight: Int = 0,
+                      existingOriginal: URL? = nil) throws -> ProcessedPhoto {
+        let settings = look.recipe.settings
+        let lut = look.recipe.lut
         let folder: URL
         let originalURL: URL
         if let existingOriginal {
@@ -167,10 +193,21 @@ actor ImageProcessingService {
         properties[kCGImagePropertyTIFFDictionary as String] = tiff
         CGImageDestinationAddImage(destination, output, properties as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw PhotoPipelineError.message("导出写入失败，原文件已保留") }
+        var referenceURL: URL?
+        if let frame = look.referenceFrame {
+            let url = exportURL.deletingPathExtension().appendingPathExtension("preview.png")
+            if let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) {
+                CGImageDestinationAddImage(destination, frame.image, nil)
+                if CGImageDestinationFinalize(destination) { referenceURL = url }
+            }
+        }
         let recipeURL = exportURL.deletingPathExtension().appendingPathExtension("json")
         var recipe: [String: Any] = ["preset": settings.preset.rawValue, "intensity": settings.intensity,
                                      "exposure": settings.exposure, "width": output.width, "height": output.height,
                                      "sourceFilename": filename]
+        recipe["outputColorSpace"] = "sRGB"
+        if let date = look.capturedAt { recipe["appCaptureTime"] = ISO8601DateFormatter().string(from: date) }
+        if let referenceURL { recipe["referencePreview"] = referenceURL.lastPathComponent }
         if let lut, settings.preset == .custom {
             let cubeURL = exportURL.deletingPathExtension().appendingPathExtension("lut-rgba")
             try lut.rgba.write(to: cubeURL, options: .atomic)
@@ -182,7 +219,8 @@ actor ImageProcessingService {
         try JSONSerialization.data(withJSONObject: recipe, options: [.prettyPrinted, .sortedKeys]).write(to: recipeURL, options: .atomic)
         return ProcessedPhoto(originalURL: originalURL, filteredURL: exportURL,
                               width: output.width, height: output.height,
-                              filterTitle: settings.preset == .custom ? (lut?.title ?? "LUT") : settings.preset.title)
+                              filterTitle: settings.preset == .custom ? (lut?.title ?? "LUT") : settings.preset.title,
+                              referencePreviewURL: referenceURL, settings: settings)
     }
 
     func thumbnail(_ url: URL) -> PreviewFrame? {

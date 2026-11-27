@@ -23,6 +23,44 @@ nonisolated struct FilterSettings: Codable, Equatable, Sendable {
     var exposure: Double = 0
 }
 
+/// A value snapshot: changing the UI or importing another LUT cannot change
+/// a photo that is already waiting to be received or processed.
+nonisolated struct FilterRecipe: Sendable {
+    let settings: FilterSettings
+    let lut: CubeLUT?
+}
+
+nonisolated struct CaptureLook: Sendable {
+    let id = UUID()
+    let recipe: FilterRecipe
+    var referenceFrame: PreviewFrame? = nil
+    var capturedAt: Date? = nil
+}
+
+nonisolated struct PhotoSaveTracker: Sendable {
+    private(set) var savedIdentifiers: [String]
+    private var inFlight: Set<String> = []
+
+    init(savedIdentifiers: [String] = []) { self.savedIdentifiers = Array(savedIdentifiers.suffix(512)) }
+    static func identifier(for url: URL) -> String {
+        url.deletingLastPathComponent().lastPathComponent + "/" + url.lastPathComponent
+    }
+    func isSaved(_ id: String) -> Bool { savedIdentifiers.contains(id) }
+    func isSaving(_ id: String) -> Bool { inFlight.contains(id) }
+    mutating func begin(_ id: String) -> Bool {
+        guard !isSaved(id), !isSaving(id) else { return false }
+        inFlight.insert(id)
+        return true
+    }
+    mutating func finish(_ id: String, succeeded: Bool) {
+        guard inFlight.remove(id) != nil else { return }
+        if succeeded, !isSaved(id) {
+            savedIdentifiers.append(id)
+            savedIdentifiers = Array(savedIdentifiers.suffix(512))
+        }
+    }
+}
+
 nonisolated struct PhotoObjectInfo: Sendable {
     let format: UInt16
     let byteCount: Int
@@ -160,4 +198,6 @@ nonisolated struct ProcessedPhoto: Sendable {
     let width: Int
     let height: Int
     let filterTitle: String
+    let referencePreviewURL: URL?
+    let settings: FilterSettings
 }

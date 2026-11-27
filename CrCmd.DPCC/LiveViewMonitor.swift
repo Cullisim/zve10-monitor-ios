@@ -41,6 +41,7 @@ struct LiveViewMonitor: View {
     @State private var rotationError: String?
     @State private var showsFilters = false
     @State private var showsPhoto = false
+    @State private var isPaletteVisible = true
 
     var body: some View {
         ZStack {
@@ -54,6 +55,7 @@ struct LiveViewMonitor: View {
                         areControlsVisible.toggle()
                     }
                 }
+                .overlay { PhotoReviewFlash(viewModel: viewModel) }
 
             if areControlsVisible {
                 VStack {
@@ -67,11 +69,16 @@ struct LiveViewMonitor: View {
 
                         Spacer()
 
-                        Button { showsFilters = true } label: {
+                        Button { isPaletteVisible.toggle() } label: {
                             Label("滤镜", systemImage: "camera.filters")
                                 .padding(.horizontal, 12).padding(.vertical, 8)
                                 .background(.black.opacity(0.65), in: Capsule())
                         }.buttonStyle(.plain)
+
+                        Button { showsFilters = true } label: {
+                            Image(systemName: "gearshape")
+                                .padding(9).background(.black.opacity(0.65), in: Circle())
+                        }.buttonStyle(.plain).accessibilityLabel("滤镜与自动保存设置")
 
                         Button {
                             fillsScreen.toggle()
@@ -88,7 +95,7 @@ struct LiveViewMonitor: View {
                         Button {
                             dismiss()
                         } label: {
-                            Label("Close", systemImage: "xmark")
+                            Label("关闭", systemImage: "xmark")
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 8)
                                 .background(.black.opacity(0.65), in: Capsule())
@@ -99,11 +106,18 @@ struct LiveViewMonitor: View {
 
                     Spacer()
 
-                    HStack(spacing: 20) {
-                        if viewModel.isPhotoBusy { ProgressView().tint(.white) }
+                    if isPaletteVisible {
+                        LiveFilterPicker(viewModel: viewModel, compact: true, showsStrength: false)
+                            .padding(.horizontal, 10).padding(.vertical, 7)
+                            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
+                    }
+
+                    HStack(spacing: 14) {
+                        if viewModel.isPhotoBusy || viewModel.isWaitingForPhoto { ProgressView().tint(.white) }
                         Text(viewModel.photoError ?? viewModel.photoStatus)
-                            .font(.caption).lineLimit(2).frame(maxWidth: 280, alignment: .leading)
+                            .font(.caption2).lineLimit(2).frame(maxWidth: 210, alignment: .leading)
                             .padding(8).background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
+                        Spacer(minLength: 0)
                         Button { viewModel.capture() } label: {
                             ZStack {
                                 Circle().stroke(.white, lineWidth: 3).frame(width: 62, height: 62)
@@ -111,23 +125,23 @@ struct LiveViewMonitor: View {
                             }
                         }
                         .buttonStyle(.plain)
-                        .disabled(viewModel.isPhotoBusy || viewModel.cameraStatus != "connected")
+                        .disabled(!viewModel.canCapture)
+                        .opacity(viewModel.canCapture ? 1 : 0.45)
                         .accessibilityLabel("拍照并接收原尺寸照片")
-                        if let image = viewModel.latestPhotoPreview {
-                            Button { showsPhoto = true } label: {
-                                Image(uiImage: image).resizable().scaledToFill()
-                                    .frame(width: 52, height: 42).clipped().clipShape(RoundedRectangle(cornerRadius: 6))
-                            }.buttonStyle(.plain).accessibilityLabel("查看最近导出的照片")
-                        }
+                        Spacer(minLength: 0)
+                        if viewModel.latestPhoto != nil {
+                            LatestPhotoButton(viewModel: viewModel) { showsPhoto = true }
+                                .frame(maxWidth: 170, alignment: .trailing)
+                        } else { Color.clear.frame(width: 110, height: 42) }
                     }
 
                     Text(rotationError != nil
                          ? "请关闭竖排方向锁定，再横放手机"
                          : fillsScreen ? "铺满模式会裁切部分画面 · 点按隐藏按钮" : "完整画面 · 点按隐藏按钮")
-                        .font(.caption)
+                        .font(.caption2)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 3)
                         .background(.black.opacity(0.65), in: Capsule())
                         .allowsHitTesting(false)
                 }

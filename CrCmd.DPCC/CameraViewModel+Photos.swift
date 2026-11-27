@@ -5,11 +5,43 @@ import CryptoKit
 
 extension CameraViewModel {
     var isPhotoBusy: Bool { isConfiguringPhotos || isCapturingPhoto || isReceivingPhoto || isProcessingPhoto || isReadingImport }
+    var canCapture: Bool {
+        cameraStatus == "connected" && isLiveview && isPreviewCurrent && !isPhotoBusy && !isWaitingForPhoto
+            && (!automaticallyReceivePhotos || photoReceptionReady)
+    }
+    var currentRecipe: FilterRecipe { FilterRecipe(settings: filterSettings, lut: importedLUT) }
+    var isLatestPhotoSaved: Bool {
+        guard let photo = latestPhoto else { return false }
+        return photoSaveTracker.isSaved(PhotoSaveTracker.identifier(for: photo.filteredURL))
+    }
+    var isSavingLatestPhoto: Bool {
+        guard let photo = latestPhoto else { return false }
+        return photoSaveTracker.isSaving(PhotoSaveTracker.identifier(for: photo.filteredURL))
+    }
+
+    func resetPreviewSession() {
+        photoWaitTask?.cancel()
+        photoWaitTask = nil
+        pendingCaptureLook = nil
+        displayedLook = nil
+        isWaitingForPhoto = false
+        isPreviewCurrent = false
+        isLiveview = false
+        jpegData = Data()
+        previewImage = nil
+        filterThumbnails = [:]
+        lastThumbnailsAt = .distantPast
+    }
+
+    func snapshotDisplayedLook() -> CaptureLook {
+        CaptureLook(recipe: displayedLook?.recipe ?? currentRecipe,
+                    referenceFrame: displayedLook?.referenceFrame, capturedAt: Date())
+    }
 
     func renderCurrentPreview() {
         guard !jpegData.isEmpty, !isRenderingPreview, !isProcessingPhoto else { return }
-        let revision = previewRevision, data = jpegData
-        let settings = filterSettings, lut = importedLUT
+        let revision = previewRevision, data = jpegData, connection = connectionID
+        let recipe = currentRecipe
         isRenderingPreview = true
         Task {
             defer {
@@ -17,10 +49,13 @@ extension CameraViewModel {
                 if previewRevision != revision { renderCurrentPreview() }
             }
             do {
-                let frame = try await imageProcessor.renderPreview(data, settings: settings, lut: lut)
-                guard previewRevision == revision else { return }
+                let frame = try await imageProcessor.renderPreview(data, settings: recipe.settings, lut: recipe.lut)
+                guard previewRevision == revision, connectionID == connection else { return }
+                displayedLook = CaptureLook(recipe: recipe, referenceFrame: frame)
                 previewImage = UIImage(cgImage: frame.image)
+                isPreviewCurrent = true
                 lastPreviewError = nil
+                refreshFilterThumbnails()
             } catch {
                 if lastPreviewError != error.localizedDescription {
                     lastPreviewError = error.localizedDescription
@@ -28,6 +63,22 @@ extension CameraViewModel {
                     photoError = error.localizedDescription
                 }
             }
+        }
+    }
+
+    func refreshFilterThumbnails() {
+        guard !jpegData.isEmpty, !isRenderingThumbnails, !isProcessingPhoto, !isReceivingPhoto,
+              Date().timeIntervalSince(lastThumbnailsAt) >= 0.8 else { return }
+        isRenderingThumbnails = true
+        lastThumbnailsAt = Date()
+        let data = jpegData, recipe = currentRecipe, revision = previewRevision, connection = connectionID
+        Task {
+            defer { isRenderingThumbnails = false }
+            do {
+                let images = try await imageProcessor.filterThumbnails(data, settings: recipe.settings, lut: recipe.lut)
+                guard revision == previewRevision, connectionID == connection else { return }
+                filterThumbnails = images.mapValues { UIImage(cgImage: $0.image) }
+            } catch { outputLog("滤镜缩略图：\(error.localizedDescription)") }
         }
     }
 
@@ -42,7 +93,7 @@ extension CameraViewModel {
     }
 
     func preparePhotoReception() {
-        guard cameraStatus == "connected", !isPhotoBusy else { return }
+        guard cameraStatus == "connected", !isPhotoBusy, !isWaitingForPhoto else { return }
         let connection = connectionID
         photoReceptionReady = false
         isConfiguringPhotos = true
@@ -57,35 +108,50 @@ extension CameraViewModel {
     }
 
     func captureFilteredPhoto() {
-        guard cameraStatus == "connected", !isPhotoBusy else { return }
-        let connection = connectionID
-        pendingCaptureSettings = filterSettings
-        pendingCaptureLUT = importedLUT
+        guard canCapture else { return }
+        let connection = connectionID, look = snapshotDisplayedLook()
+        pendingCaptureLook = look
         isCapturingPhoto = true
-        photoStatus = "正在对焦拍照…"
+        photoStatus = "正在拍摄 · \(look.recipe.settings.preset.title)"
         manager.capture { [weak self] success in
             guard let self, self.connectionID == connection else { return }
             self.isCapturingPhoto = false
             if success {
-                self.photoStatus = self.automaticallyReceivePhotos && self.photoReceptionReady ? "已触发快门，等待相机原图…" : "已触发快门，请检查相机保存与接收设置"
+                if self.automaticallyReceivePhotos && self.photoReceptionReady {
+                    self.isWaitingForPhoto = true
+                    self.photoStatus = "等待相机原图 · 已锁定拍摄时滤镜"
+                    self.startPhotoWaitTimeout(for: look.id)
+                } else { self.photoStatus = "已触发快门，照片保存在相机" }
                 self.manager.getAllDP(onlyDiff: false)
             } else {
-                self.pendingCaptureSettings = nil
-                self.pendingCaptureLUT = nil
+                self.pendingCaptureLook = nil
                 self.photoError = "未能触发快门，请确认相机处于照片模式；也可按相机快门后自动接收"
             }
         }
     }
 
+    private func startPhotoWaitTimeout(for id: UUID) {
+        photoWaitTask?.cancel()
+        photoWaitTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(90)) } catch { return }
+            guard let self, self.isWaitingForPhoto, self.pendingCaptureLook?.id == id else { return }
+            self.isWaitingForPhoto = false
+            self.pendingCaptureLook = nil
+            self.photoStatus = "未收到相机照片，请检查电脑遥控的保存和传输设置"
+            self.photoError = self.photoStatus
+        }
+    }
+
     func receiveQueuedPhoto() {
         guard cameraStatus == "connected", automaticallyReceivePhotos, photoReceptionReady, !isPhotoBusy else { return }
-        let settings = pendingCaptureSettings ?? filterSettings
-        let lut = pendingCaptureSettings == nil ? importedLUT : pendingCaptureLUT
-        pendingCaptureSettings = nil
-        pendingCaptureLUT = nil
+        let look = pendingCaptureLook ?? snapshotDisplayedLook()
+        pendingCaptureLook = nil
+        photoWaitTask?.cancel()
+        photoWaitTask = nil
+        isWaitingForPhoto = false
         let connection = connectionID
         isReceivingPhoto = true
-        photoStatus = "正在接收相机原图，取景会短暂停顿…"
+        photoStatus = "正在接收原尺寸 JPEG…"
         manager.downloadQueuedPhoto { [weak self] result in
             guard let self else { return }
             self.isReceivingPhoto = false
@@ -96,33 +162,38 @@ extension CameraViewModel {
                 self.outputLog(error.localizedDescription)
             case .success(let (data, info)):
                 let identity = info.filename + SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-                guard !self.recentPhotoIDs.contains(identity) else { return }
+                guard !self.recentPhotoIDs.contains(identity) else {
+                    self.photoStatus = "已跳过相机重复返回的照片"
+                    return
+                }
                 self.recentPhotoIDs.append(identity)
                 if self.recentPhotoIDs.count > 32 { self.recentPhotoIDs.removeFirst() }
-                self.processOriginal(data, filename: info.filename, settings: settings, lut: lut,
+                self.processOriginal(data, filename: info.filename, look: look,
                                      expectedWidth: info.width, expectedHeight: info.height)
             }
         }
     }
 
-    private func processOriginal(_ data: Data, filename: String, settings: FilterSettings, lut: CubeLUT?,
+    private func processOriginal(_ data: Data, filename: String, look: CaptureLook,
                                  expectedWidth: Int = 0, expectedHeight: Int = 0, existingOriginal: URL? = nil) {
         isProcessingPhoto = true
-        photoStatus = "已接收，正在处理并导出原尺寸照片…"
+        photoStatus = "正在按拍摄时效果处理原尺寸照片…"
         let saveToLibrary = automaticallySaveToPhotos
         Task {
             defer { isProcessingPhoto = false; renderCurrentPreview() }
             do {
-                let photo = try await imageProcessor.processPhoto(data, filename: filename, settings: settings, lut: lut,
+                let photo = try await imageProcessor.processPhoto(data, filename: filename, look: look,
                                                                   expectedWidth: expectedWidth, expectedHeight: expectedHeight,
                                                                   existingOriginal: existingOriginal)
+                let frame = await imageProcessor.thumbnail(photo.filteredURL)
+                latestPhotoPreview = frame.map { UIImage(cgImage: $0.image) }
+                // Publish the photo only after its own thumbnail is ready.
                 latestPhoto = photo
-                if let frame = await imageProcessor.thumbnail(photo.filteredURL) {
-                    latestPhotoPreview = UIImage(cgImage: frame.image)
-                }
                 photoStatus = "已导出 \(photo.width) × \(photo.height) · \(photo.filterTitle)"
                 outputLog(photoStatus + " → " + photo.filteredURL.lastPathComponent)
-                if saveToLibrary { try await saveToPhotoLibrary(photo.filteredURL); photoStatus += " · 已保存相册" }
+                if saveToLibrary {
+                    if try await saveToPhotoLibrary(photo.filteredURL) { photoStatus = "已自动保存到相册 · \(photo.filterTitle)" }
+                } else { photoStatus += " · 已保存到文件" }
             } catch {
                 photoStatus = error.localizedDescription
                 photoError = error.localizedDescription
@@ -133,20 +204,20 @@ extension CameraViewModel {
 
     func reprocessLatestPhoto() {
         guard !isPhotoBusy, let photo = latestPhoto else { return }
-        let settings = filterSettings, lut = importedLUT
+        let look = CaptureLook(recipe: currentRecipe)
         isReadingImport = true
         Task {
             defer { isReadingImport = false }
             do {
                 let (data, _) = try await imageProcessor.readImportFile(photo.originalURL, limit: 128 * 1024 * 1024)
-                processOriginal(data, filename: photo.originalURL.lastPathComponent, settings: settings, lut: lut,
-                                existingOriginal: photo.originalURL)
+                processOriginal(data, filename: photo.originalURL.lastPathComponent, look: look, existingOriginal: photo.originalURL)
             } catch { photoError = error.localizedDescription }
         }
     }
 
     func importFile(_ url: URL, isLUT: Bool) {
         guard !isPhotoBusy else { return }
+        let importLook = CaptureLook(recipe: currentRecipe)
         isReadingImport = true
         Task {
             let accessed = url.startAccessingSecurityScopedResource()
@@ -160,30 +231,52 @@ extension CameraViewModel {
                 if isLUT {
                     importedLUT = try await imageProcessor.importLUT(data: bytes, filename: filename)
                     filterSettings.preset = .custom
+                    lastThumbnailsAt = .distantPast
                     photoStatus = "已载入 LUT：\(importedLUT?.title ?? filename)"
-                } else {
-                    processOriginal(bytes, filename: filename, settings: filterSettings, lut: importedLUT)
-                }
+                } else { processOriginal(bytes, filename: filename, look: importLook) }
             } catch { photoError = error.localizedDescription }
         }
+    }
+
+    func refreshSavePermission() {
+        let status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+        libraryPermissionDenied = status == .denied || status == .restricted
+    }
+
+    func openPhotoPermissionSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
     }
 
     func saveLatestPhotoToLibrary() {
         guard let photo = latestPhoto else { return }
         Task {
-            do { try await saveToPhotoLibrary(photo.filteredURL); photoStatus = "已保存滤镜照片到系统相册" }
-            catch { photoError = error.localizedDescription }
+            do {
+                if try await saveToPhotoLibrary(photo.filteredURL) { photoStatus = "已保存滤镜照片到系统相册" }
+            } catch { photoError = error.localizedDescription }
         }
     }
 
-    private func saveToPhotoLibrary(_ url: URL) async throws {
-        var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
-        if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
-        guard status == .authorized || status == .limited else {
-            throw PhotoPipelineError.message("照片已导出到 App 文稿；请在系统设置允许添加照片，或用分享按钮导出")
-        }
-        try await PHPhotoLibrary.shared().performChanges {
-            PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: url, options: nil)
+    private func saveToPhotoLibrary(_ url: URL) async throws -> Bool {
+        let key = PhotoSaveTracker.identifier(for: url)
+        if photoSaveTracker.isSaved(key) { return true }
+        guard photoSaveTracker.begin(key) else { return false }
+        do {
+            var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
+            if status == .notDetermined { status = await PHPhotoLibrary.requestAuthorization(for: .addOnly) }
+            refreshSavePermission()
+            guard status == .authorized || status == .limited else {
+                throw PhotoPipelineError.message("相册未授权，照片已保存在文件中；可开启相册权限后重试保存")
+            }
+            try await PHPhotoLibrary.shared().performChanges {
+                PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: url, options: nil)
+            }
+            photoSaveTracker.finish(key, succeeded: true)
+            UserDefaults.standard.set(photoSaveTracker.savedIdentifiers, forKey: "savedPhotoExportIDs")
+            return true
+        } catch {
+            photoSaveTracker.finish(key, succeeded: false)
+            throw error
         }
     }
 }

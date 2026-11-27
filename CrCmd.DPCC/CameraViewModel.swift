@@ -17,10 +17,17 @@ final class CameraViewModel: ObservableObject {
     @Published var cameraStatus: String = "idle"
     @Published var jpegData: Data = Data()
     @Published var previewImage: UIImage?
+    @Published var filterThumbnails: [FilterPreset: UIImage] = [:]
+    @Published var isPreviewCurrent = false
+    @Published var isWaitingForPhoto = false
+    @Published var isConnecting = false
+    @Published var photoSaveTracker = PhotoSaveTracker()
+    @Published var libraryPermissionDenied = false
     @Published var filterSettings = FilterSettings() {
         didSet {
             if let data = try? JSONEncoder().encode(filterSettings) { UserDefaults.standard.set(data, forKey: "monitorFilterSettings") }
             previewRevision += 1
+            isPreviewCurrent = false
             renderCurrentPreview()
         }
     }
@@ -41,8 +48,11 @@ final class CameraViewModel: ObservableObject {
             if automaticallyReceivePhotos, cameraStatus == "connected" { preparePhotoReception() }
         }
     }
-    @Published var automaticallySaveToPhotos = false {
+    @Published var automaticallySaveToPhotos = true {
         didSet { UserDefaults.standard.set(automaticallySaveToPhotos, forKey: "automaticallySaveToPhotos") }
+    }
+    @Published var automaticallyReviewPhotos = true {
+        didSet { UserDefaults.standard.set(automaticallyReviewPhotos, forKey: "automaticallyReviewPhotos") }
     }
 
     // 2nd line
@@ -69,8 +79,11 @@ final class CameraViewModel: ObservableObject {
     var connectionID = UUID()
     var previewRevision = 0
     var isRenderingPreview = false
-    var pendingCaptureSettings: FilterSettings?
-    var pendingCaptureLUT: CubeLUT?
+    var displayedLook: CaptureLook?
+    var pendingCaptureLook: CaptureLook?
+    var photoWaitTask: Task<Void, Never>?
+    var isRenderingThumbnails = false
+    var lastThumbnailsAt = Date.distantPast
     var recentPhotoIDs: [String] = []
     var lastPreviewError: String?
     private var lvTimer: Timer?
@@ -82,7 +95,14 @@ final class CameraViewModel: ObservableObject {
         if UserDefaults.standard.object(forKey: "automaticallyReceivePhotos") != nil {
             automaticallyReceivePhotos = UserDefaults.standard.bool(forKey: "automaticallyReceivePhotos")
         }
-        automaticallySaveToPhotos = UserDefaults.standard.bool(forKey: "automaticallySaveToPhotos")
+        if UserDefaults.standard.object(forKey: "automaticallySaveToPhotos") != nil {
+            automaticallySaveToPhotos = UserDefaults.standard.bool(forKey: "automaticallySaveToPhotos")
+        }
+        if UserDefaults.standard.object(forKey: "automaticallyReviewPhotos") != nil {
+            automaticallyReviewPhotos = UserDefaults.standard.bool(forKey: "automaticallyReviewPhotos")
+        }
+        photoSaveTracker = PhotoSaveTracker(savedIdentifiers: UserDefaults.standard.stringArray(forKey: "savedPhotoExportIDs") ?? [])
+        refreshSavePermission()
         Task {
             importedLUT = await imageProcessor.loadLUT()
             if filterSettings.preset == .custom, importedLUT == nil { filterSettings.preset = .original }
@@ -97,13 +117,15 @@ final class CameraViewModel: ObservableObject {
             DispatchQueue.main.async {
                 self?.stopTimer()
                 self?.cameraStatus = status
+                if status == "camera removed" || status == "open failed" || status == "device error" || status.hasPrefix("传输超时") {
+                    self?.isConnecting = false
+                }
                 self?.connectionID = UUID()
                 self?.photoReceptionReady = false
                 self?.isConfiguringPhotos = false
                 self?.isCapturingPhoto = false
                 self?.isReceivingPhoto = false
-                self?.pendingCaptureSettings = nil
-                self?.pendingCaptureLUT = nil
+                self?.resetPreviewSession()
             }
         }
 
@@ -116,13 +138,14 @@ final class CameraViewModel: ObservableObject {
         }
         manager.onPhotoAvailable = { [weak self] in self?.receiveQueuedPhoto() }
         manager.onCaptureDetected = { [weak self] in
-            guard let self, self.pendingCaptureSettings == nil else { return }
-            self.pendingCaptureSettings = self.filterSettings
-            self.pendingCaptureLUT = self.importedLUT
+            guard let self, self.pendingCaptureLook == nil, !self.isReceivingPhoto, !self.isProcessingPhoto else { return }
+            self.pendingCaptureLook = self.snapshotDisplayedLook()
         }
     }
 
     func connect() {
+        guard !isConnecting, cameraStatus != "connected" else { return }
+        isConnecting = true
         let mode = connectionMode
         let host = ipAddress.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -130,11 +153,14 @@ final class CameraViewModel: ObservableObject {
 			if result {
 			    DispatchQueue.main.async {
 	                self.cameraStatus = "connected"
+                    self.isConnecting = false
+                    self.isLiveview = true
 	                self.outputLog("connected")
 	                self.startTimer()
                     self.startPhotoMonitoring()
 			    }
 			} else {
+				self.isConnecting = false
 				self.disconnect()
 			}
         }
@@ -145,6 +171,9 @@ final class CameraViewModel: ObservableObject {
 		    DispatchQueue.main.async {
                 self.stopTimer()
                 self.cameraStatus = "disconnected"
+                self.isConnecting = false
+                self.connectionID = UUID()
+                self.resetPreviewSession()
                 self.outputLog("disconnected")
 			}
         }
