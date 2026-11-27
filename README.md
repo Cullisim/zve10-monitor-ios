@@ -27,6 +27,37 @@ GitHub Actions runs native Core Image tests on macOS before the iPhone build, in
 
 See [Windows build, signing and device-test instructions](WINDOWS-TESTING.md). The App Store link below installs the original upstream app, without these local modifications.
 
+## Original-photo reception compatibility (1.7)
+
+Preparation now sets **PC+Camera first**, refreshes dependent properties after
+writing, and polls actual readback with bounded retries instead of treating the
+absence of a `DevicePropChanged` event as failure. The negotiated Sony protocol
+version is retained, legacy enabled/GetSet flags are interpreted by version,
+and property enumeration accepts both single-list and dual-list responses.
+JPEG-only shooting does not require an active RAW+JPEG transfer setting.
+
+Missing or refused parameters produce a property-specific diagnostic, including
+reported values and camera response errors. The settings sheet has a selectable,
+shareable **原图接收诊断** section. For the original ZV-E10 only, users who have
+already set PC+Camera / Original / JPEG in the camera can enable
+**按相机现有设置校验试拍**. This permits a trial without claiming that unknown
+settings were verified. SD-card retention follows the camera's current settings.
+
+Every ZV-E10 camera capture carries an independent JPEG-size requirement frozen
+at capture time. If image-size/aspect properties are known, the exact expected
+size is used; otherwise the published ZV-E10 original-JPEG dimensions are used.
+A 2M transfer is rejected before filtered export or Photos saving even if its
+PTP object metadata agrees with its JPEG dimensions. Received bytes are retained
+for inspection. JPEGs imported manually are not subject to the camera size gate.
+
+Protocol behavior was checked against [libgphoto2's Sony handling](https://github.com/gphoto/libgphoto2/blob/31df1c9cb1e3b286c1c4ed2d4c6b765960b93d42/camlibs/ptp2/ptp-pack.c),
+[PC transfer values](https://github.com/gphoto/libgphoto2/blob/31df1c9cb1e3b286c1c4ed2d4c6b765960b93d42/camlibs/ptp2/config.c),
+and the [official ZV-E10 JPEG size table](https://helpguide.sony.net/ilc/2070/v1/en/contents/TP0001552911.html).
+Native mock-transport tests cover destination dependencies, delayed readback with
+no events, legacy flags, disabled RAW+JPEG, missing size parameters and rejected
+writes. End-to-end image tests reject 1920×1080 while preserving received bytes
+and still export a 6000×4000 source. Real ZV-E10 USB behavior needs device testing.
+
 ## Fuji-style JPEG approximations (1.6)
 
 Eight additional 33-point LUTs are generated from the **MIT-licensed** independent

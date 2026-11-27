@@ -35,6 +35,8 @@ final class CameraViewModel: ObservableObject {
     @Published var bundledLUTs: [FilterPreset: CubeLUT] = [:]
     @Published var photoStatus = "连接相机后自动准备原尺寸 JPEG 接收"
     @Published var photoReceptionReady = false
+    @Published var usesManualPhotoReception = false
+    @Published var photoReceptionDiagnostics = ""
     @Published var isConfiguringPhotos = false
     @Published var isCapturingPhoto = false
     @Published var isReceivingPhoto = false

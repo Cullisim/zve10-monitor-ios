@@ -125,6 +125,7 @@ nonisolated struct CaptureLook: Sendable {
     let recipe: FilterRecipe
     var referenceFrame: PreviewFrame? = nil
     var capturedAt: Date? = nil
+    var resolutionRequirement: PhotoResolutionRequirement? = nil
 }
 
 nonisolated struct PhotoSaveTracker: Sendable {
@@ -202,6 +203,10 @@ nonisolated struct PhotoByteReader {
     mutating func u8() throws -> UInt8 { UInt8(try unsigned(1)) }
     mutating func u16() throws -> UInt16 { UInt16(try unsigned(2)) }
     mutating func u32() throws -> UInt32 { UInt32(try unsigned(4)) }
+    func peekU16() throws -> UInt16 {
+        var copy = self
+        return try copy.u16()
+    }
     mutating func ptpString() throws -> String {
         let length = Int(try u8())
         guard length * 2 <= remaining else { throw PhotoPipelineError.message("照片文件名数据不完整") }
@@ -244,6 +249,19 @@ nonisolated struct SonyPropertyRecord: Sendable {
     let form: UInt8
     let choices: [Int64]
 
+    func isWritable(protocolVersion: UInt16) -> Bool {
+        // Older Sony bodies can report GetSet=0 for enabled, writable properties.
+        enabled == 1 && (protocolVersion < 300 || getSet == 1)
+    }
+
+    func allows(_ value: Int64) -> Bool {
+        if form == 1, choices.count == 3 {
+            let step = choices[2]
+            return value >= choices[0] && value <= choices[1] && step > 0 && (value - choices[0]) % step == 0
+        }
+        return form != 2 || choices.isEmpty || choices.contains(value)
+    }
+
     static func decode(_ data: Data) throws -> [SonyPropertyRecord] {
         var reader = PhotoByteReader(data)
         try reader.skip(8)
@@ -261,13 +279,18 @@ nonisolated struct SonyPropertyRecord: Sendable {
             case 1:
                 for _ in 0..<3 { choices.append(try reader.scalar(type)) }
             case 2:
-                // Sony's mode-300 record has both supported and settable lists.
+                // Earlier bodies have one enum list; newer responses may append
+                // a second, currently-settable list. A following property code
+                // is >= 0x5000, not a small secondary-list count (libgphoto2).
                 let supportedCount = Int(try reader.u16())
                 guard supportedCount <= reader.remaining else { throw PhotoPipelineError.message("相机属性列表不完整") }
-                for _ in 0..<supportedCount { _ = try reader.scalar(type) }
-                let settableCount = Int(try reader.u16())
-                guard settableCount <= reader.remaining else { throw PhotoPipelineError.message("相机属性列表不完整") }
-                for _ in 0..<settableCount { choices.append(try reader.scalar(type)) }
+                for _ in 0..<supportedCount { choices.append(try reader.scalar(type)) }
+                if reader.remaining >= 2, try reader.peekU16() < 0x200 {
+                    let settableCount = Int(try reader.u16())
+                    guard settableCount <= reader.remaining else { throw PhotoPipelineError.message("相机属性列表不完整") }
+                    choices.removeAll(keepingCapacity: true)
+                    for _ in 0..<settableCount { choices.append(try reader.scalar(type)) }
+                }
             default: throw PhotoPipelineError.message("相机属性格式无法识别")
             }
             records.append(Self(code: code, type: type, getSet: getSet, enabled: enabled,

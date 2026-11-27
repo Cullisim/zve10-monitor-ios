@@ -4,6 +4,10 @@ import Photos
 import CryptoKit
 
 extension CameraViewModel {
+    var isOriginalZVE10: Bool {
+        let name = cameraName.uppercased().filter { $0.isLetter || $0.isNumber }
+        return name == "ZVE10" || name == "SONYZVE10"
+    }
     var isPhotoBusy: Bool { isConfiguringPhotos || isCapturingPhoto || isReceivingPhoto || isProcessingPhoto || isReadingImport }
     var canCapture: Bool {
         cameraStatus == "connected" && isLiveview && isPreviewCurrent && !isPhotoBusy && !isWaitingForPhoto
@@ -33,6 +37,8 @@ extension CameraViewModel {
         displayedLook = nil
         isWaitingForPhoto = false
         isPreviewCurrent = false
+        usesManualPhotoReception = false
+        photoReceptionDiagnostics = ""
         isLiveview = false
         jpegData = Data()
         previewImage = nil
@@ -42,7 +48,8 @@ extension CameraViewModel {
 
     func snapshotDisplayedLook() -> CaptureLook {
         CaptureLook(recipe: displayedLook?.recipe ?? currentRecipe,
-                    referenceFrame: displayedLook?.referenceFrame, capturedAt: Date())
+                    referenceFrame: displayedLook?.referenceFrame, capturedAt: Date(),
+                    resolutionRequirement: isOriginalZVE10 ? manager.currentZVE10ResolutionRequirement() : nil)
     }
 
     func renderCurrentPreview() {
@@ -105,20 +112,36 @@ extension CameraViewModel {
         guard cameraStatus == "connected", !isPhotoBusy, !isWaitingForPhoto else { return }
         let connection = connectionID
         photoReceptionReady = false
+        usesManualPhotoReception = false
+        photoError = nil
         isConfiguringPhotos = true
         photoStatus = "正在设置原始尺寸、仅 JPEG、PC+相机…"
         manager.prepareOriginalPhotoReception { [weak self] ready, message in
             guard let self, self.connectionID == connection else { return }
             self.isConfiguringPhotos = false
             self.photoReceptionReady = ready
+            self.photoReceptionDiagnostics = "相机：\(self.cameraName)\n" + self.manager.photoReceptionDiagnostics
             self.photoStatus = message
             self.outputLog(message)
         }
     }
 
+    func useCurrentCameraSettingsForTrial() {
+        guard isOriginalZVE10, cameraStatus == "connected", !isPhotoBusy, !isWaitingForPhoto,
+              automaticallyReceivePhotos else { return }
+        usesManualPhotoReception = true
+        photoReceptionReady = true
+        photoError = nil
+        photoStatus = "校验试拍：使用相机现有设置，收到 JPEG 后核对原尺寸"
+        photoReceptionDiagnostics = "相机：\(cameraName)\n手动校验试拍（未将未知参数标记为已确认）\n" + manager.photoReceptionDiagnostics
+        outputLog(photoReceptionDiagnostics)
+        manager.getAllDP(onlyDiff: false)
+    }
+
     func captureFilteredPhoto() {
         guard canCapture else { return }
         let connection = connectionID, look = snapshotDisplayedLook()
+        photoError = nil
         pendingCaptureLook = look
         isCapturingPhoto = true
         photoStatus = "正在拍摄 · \(look.recipe.settings.preset.title)"
@@ -153,6 +176,7 @@ extension CameraViewModel {
 
     func receiveQueuedPhoto() {
         guard cameraStatus == "connected", automaticallyReceivePhotos, photoReceptionReady, !isPhotoBusy else { return }
+        photoError = nil
         let look = pendingCaptureLook ?? snapshotDisplayedLook()
         pendingCaptureLook = nil
         photoWaitTask?.cancel()

@@ -34,6 +34,19 @@ final class CameraManager: NSObject {
     private var isFetchingProperties = false
     private var propertyCompletions: [(Bool) -> Void] = []
     private var needsFullPropertyRefresh = false
+    private(set) var photoProtocolVersion: UInt16 = 300
+    private var photoPropertyRecords: [UInt16: SonyPropertyRecord] = [:]
+    private var photoSetupFailure = ""
+    private var lastCommandFailure = ""
+
+    var photoReceptionDiagnostics: String {
+        let summary = SonyPhotoSetup.describe(Array(photoPropertyRecords.values), version: photoProtocolVersion)
+        return summary + (photoSetupFailure.isEmpty ? "" : "\n失败原因：" + photoSetupFailure)
+    }
+
+    func currentZVE10ResolutionRequirement() -> PhotoResolutionRequirement {
+        .zve10(imageSize: photoPropertyRecords[0xD203]?.current, aspect: photoPropertyRecords[0xD211]?.current)
+    }
 
     private var PTPOperation_cb: ((Bool) -> Void)?
     private var PTPOperation_timeout: DispatchWorkItem?
@@ -180,11 +193,14 @@ final class CameraManager: NSObject {
         waiting.forEach { $0.completion?(false, nil) }
         finishPTPOperation(false)
         dpParams.removeAll()
+        photoPropertyRecords.removeAll()
+        photoSetupFailure = ""
     }
 
     private func performCommand(opCode: PTP_OC, params: [UInt32], outData: Data?,
                                 completion: ((Bool, Data?) -> Void)?)
     {
+        lastCommandFailure = ""
         if activeConnectionMode == .ip {
             guard let ptpIPConnection else {
                 log("sendCommand(): no PTP-IP connection")
@@ -228,6 +244,7 @@ final class CameraManager: NSObject {
 
             if let error {
                 self.log("PTP ERROR: \(error.localizedDescription)")
+                self.lastCommandFailure = error.localizedDescription
                 completion?(false, nil)
                 return
             }
@@ -239,6 +256,7 @@ final class CameraManager: NSObject {
                 let parsed = try PTPParser.parseContainer(response)
                 guard parsed.type == PTPContainerType.response.rawValue, parsed.code == 0x2001 else {
                     self.log("PTP response error: 0x\(self.hex16(parsed.code)) for 0x\(self.hex16(opCode.rawValue))")
+                    self.lastCommandFailure = "相机响应 0x\(self.hex16(parsed.code))，命令 0x\(self.hex16(opCode.rawValue))"
                     completion?(false, nil)
                     return
                 }
@@ -247,6 +265,7 @@ final class CameraManager: NSObject {
                 completion?(true, inData)
             } catch {
                 self.log("RECV PARSE ERROR: \(error)")
+                self.lastCommandFailure = error.localizedDescription
                 completion?(false, nil)
             }
         }
@@ -278,10 +297,16 @@ final class CameraManager: NSObject {
                     self.sendCommand(opCode: PTP_OC.SDIO_GetExtDeviceInfo, params: [0x012c,1], outData: nil) { [weak self] result, inData in
                         guard let self, let inData, result else { completion?(false); return }
 
-                        let dpSize: Int = Int(PTPParser.readUInt32LE(inData, offset: 2))
-                        let ccSize: Int = Int(PTPParser.readUInt32LE(inData, offset: 2 + 4 + dpSize*2))
-                        let ccOffset: Int = 2 + 4 + dpSize*2 + 4
-                        ccList = inData.subdata(in: ccOffset ..< (ccOffset+ccSize))
+                        do {
+                            let info = try SonyRemoteDeviceInfo(data: inData)
+                            self.photoProtocolVersion = info.version
+                            self.ccList = Data(info.controls.flatMap { [UInt8(truncatingIfNeeded: $0), UInt8(truncatingIfNeeded: $0 >> 8)] })
+                            self.log("Sony negotiated protocol: \(info.version), properties=\(info.properties.count), controls=\(info.controls.count)")
+                        } catch {
+                            self.log("Sony device info: \(error.localizedDescription)")
+                            completion?(false)
+                            return
+                        }
 
                         self.sendCommand(opCode: PTP_OC.SDIO_Connect, params: [3,0,0], outData: nil) { [weak self] result, inData in
                             guard let self, result else { completion?(false); return }
@@ -331,9 +356,11 @@ final class CameraManager: NSObject {
             guard ok, let data else { return }
             do {
                 let records = try SonyPropertyRecord.decode(data)
+                if !onlyDiff { self.photoPropertyRecords.removeAll() }
                 var completesOperation = false
                 var photoReady = false
                 for record in records {
+                    self.photoPropertyRecords[record.code] = record
                     guard let code = DPC(rawValue: record.code) else { continue }
                     let index: Int
                     if let found = self.dpParams.firstIndex(where: { $0.pcode == record.code }) {
@@ -348,7 +375,7 @@ final class CameraManager: NSObject {
                     value.formflag = Formflag(rawValue: Int(record.form)) ?? .None
                     value.enums = record.choices
                     value.currentIndex = record.choices.firstIndex(of: record.current) ?? 0
-                    value.modeRW = record.enabled == 2 ? .R : (record.enabled == 1 ? (record.getSet == 1 ? .RW : .R) : .Invalid)
+                    value.modeRW = record.isWritable(protocolVersion: self.photoProtocolVersion) ? .RW : (record.enabled == 0 ? .Invalid : .R)
                     self.dpParams[index] = value
                     if code == self.PTPOperation_dp {
                         completesOperation = code != .Focus_Indication || record.current == 2 || record.current == 6
@@ -361,49 +388,29 @@ final class CameraManager: NSObject {
                 if completesOperation { self.finishPTPOperation(true) }
                 self.onDpUpdated?()
                 if photoReady { self.onPhotoAvailable?() }
-            } catch { self.log("Camera property decode: \(error.localizedDescription)") }
+            } catch {
+                self.lastCommandFailure = "相机参数解码：" + error.localizedDescription
+                self.log(self.lastCommandFailure)
+            }
         }
     }
 
     func prepareOriginalPhotoReception(completion: @escaping (Bool, String) -> Void) {
-        getAllDP(onlyDiff: false) { [weak self] ok in
-            guard let self, ok else { completion(false, "无法读取相机设置，请重新连接"); return }
-            var settings: [(UInt16, Int64)] = [
-                (DPC.Still_Image_Trans_Size.rawValue, 1)
-            ]
-            if let format = self.getDPCC(DPC.RAW_J_PC_Save_Image.rawValue), format.current != 0 {
-                settings.append((DPC.RAW_J_PC_Save_Image.rawValue, 2))
+        photoSetupFailure = ""
+        Task { @MainActor in
+            do {
+                let report = try await SonyPhotoSetup.prepare(self)
+                self.log(report.diagnostics)
+                // A missing size property cannot certify original resolution.
+                // ZV-E10 can still be tested with an independent JPEG size gate.
+                completion(report.sizeConfirmed, report.sizeConfirmed
+                           ? "原尺寸 JPEG 接收已就绪，相机同时保留照片"
+                           : "相机未上报传输尺寸（D268）；可启用校验试拍，按实际 JPEG 尺寸确认")
+            } catch {
+                self.photoSetupFailure = error.localizedDescription
+                self.log(self.photoReceptionDiagnostics)
+                completion(false, error.localizedDescription)
             }
-            settings.append((DPC.Still_Image_Save_Destination.rawValue, 0x11))
-            self.applyPhotoSettings(settings, index: 0) { ok in
-                guard ok else {
-                    completion(false, "请在相机电脑遥控功能中设置：PC+相机、原始尺寸、仅JPEG，再点重新检查")
-                    return
-                }
-                self.getAllDP(onlyDiff: false) { refreshed in
-                    let ready = refreshed && self.getDPCC(DPC.Still_Image_Trans_Size.rawValue)?.current == 1
-                        && self.getDPCC(DPC.Still_Image_Save_Destination.rawValue)?.current == 0x11
-                    completion(ready, ready ? "原尺寸 JPEG 接收已就绪，相机同时保留照片" : "尚未确认原始尺寸，请检查相机电脑遥控设置")
-                }
-            }
-        }
-    }
-
-    private func applyPhotoSettings(_ settings: [(UInt16, Int64)], index: Int, completion: @escaping (Bool) -> Void) {
-        guard index < settings.count else { completion(true); return }
-        let (code, desired) = settings[index]
-        guard let property = getDPCC(code) else { completion(false); return }
-        if property.current == desired {
-            applyPhotoSettings(settings, index: index + 1, completion: completion)
-            return
-        }
-        guard property.modeRW == .RW, property.enums.isEmpty || property.enums.contains(desired) else {
-            completion(false)
-            return
-        }
-        setDP_wait(code, desired) { [weak self] ok in
-            guard let self, ok else { completion(false); return }
-            self.applyPhotoSettings(settings, index: index + 1, completion: completion)
         }
     }
 
@@ -895,5 +902,35 @@ extension CameraManager: ICDeviceDelegate, ICCameraDeviceDelegate {
     func cameraDevice(_ camera: ICCameraDevice, didReceivePTPEvent eventData: Data) {
         //log("PTP EVENT RAW \(eventData.hexDump())")
         handlePTPEvent(eventData)
+    }
+}
+
+
+@MainActor extension CameraManager: SonyPhotoSetupTransport {
+    func readPhotoSetupProperties() async throws -> [SonyPropertyRecord] {
+        try await withCheckedThrowingContinuation { continuation in
+            getAllDP(onlyDiff: false) { ok in
+                if ok { continuation.resume(returning: Array(self.photoPropertyRecords.values)) }
+                else { continuation.resume(throwing: PhotoPipelineError.message("读取相机参数失败；" + self.lastCommandFailure)) }
+            }
+        }
+    }
+
+    func writePhotoSetupProperty(_ property: SonyPropertyRecord, value: Int64) async throws {
+        let size: Int
+        switch property.type {
+        case 1, 2: size = 1
+        case 3, 4: size = 2
+        case 5, 6: size = 4
+        case 7, 8: size = 8
+        default: throw PhotoPipelineError.message("传输参数类型不支持：" + String(format: "%04X", property.type))
+        }
+        let data = Data((0..<size).map { UInt8(truncatingIfNeeded: UInt64(bitPattern: value) >> ($0 * 8)) })
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            sendCommand(opCode: .SDIO_SetExtDevicePropValue, params: [UInt32(property.code)], outData: data) { ok, _ in
+                if ok { continuation.resume() }
+                else { continuation.resume(throwing: PhotoPipelineError.message(self.lastCommandFailure.isEmpty ? "相机拒绝写入传输参数" : self.lastCommandFailure)) }
+            }
+        }
     }
 }

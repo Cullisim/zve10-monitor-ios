@@ -178,6 +178,9 @@ actor ImageProcessingService {
         if expectedWidth > 0, expectedHeight > 0, (width != expectedWidth || height != expectedHeight) {
             throw PhotoPipelineError.message("收到的照片尺寸与相机文件信息不一致，原文件已保留")
         }
+        if let requirement = look.resolutionRequirement, !requirement.accepts(width: width, height: height) {
+            throw PhotoPipelineError.message("收到 \(width)×\(height) JPEG，不符合 ZV-E10 拍摄尺寸；原文件已保留，未导出或写入相册。请检查相机电脑保存影像尺寸是否为原始")
+        }
         guard let image = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
             throw PhotoPipelineError.message("无法解码原尺寸 JPEG，原文件已保留")
         }
@@ -217,6 +220,7 @@ actor ImageProcessingService {
                                      "exposure": settings.exposure, "width": output.width, "height": output.height,
                                      "sourceFilename": filename]
         recipe["outputColorSpace"] = "sRGB"
+        if let requirement = look.resolutionRequirement { recipe["validatedCameraPixelSizes"] = requirement.sizes }
         if let date = look.capturedAt { recipe["appCaptureTime"] = ISO8601DateFormatter().string(from: date) }
         if let referenceURL { recipe["referencePreview"] = referenceURL.lastPathComponent }
         if let lut, settings.preset.usesLUT {

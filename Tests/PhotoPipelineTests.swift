@@ -280,6 +280,7 @@ struct PhotoPipelineTests {
 
     static func main() async throws {
         try testProtocol()
+        try await testPhotoReception()
         try testLUT()
         try testSaveTracking()
         let library = try testBundledLUTs()
@@ -290,7 +291,9 @@ struct PhotoPipelineTests {
         let processor = ImageProcessingService(documents: folder)
         try await testPreviewConsistency(processor, library: library)
         let source = try jpeg(width: 6000, height: 4000)
-        let photo = try await processor.processPhoto(source, filename: "DSC00001.JPG", settings: FilterSettings(preset: .fujiAstia), lut: library[.fujiAstia],
+        let cameraLook = CaptureLook(recipe: FilterRecipe(settings: FilterSettings(preset: .fujiAstia), lut: library[.fujiAstia]),
+                                     resolutionRequirement: .zve10(imageSize: 1, aspect: 1))
+        let photo = try await processor.processPhoto(source, filename: "DSC00001.JPG", look: cameraLook,
                                                     expectedWidth: 6000, expectedHeight: 4000)
         try check(photo.width == 6000 && photo.height == 4000, "24 MP export must not use preview/screen size")
         let retainedOriginal = try Data(contentsOf: photo.originalURL)
@@ -301,6 +304,25 @@ struct PhotoPipelineTests {
         let exif = output[kCGImagePropertyExifDictionary as String] as? [String: Any]
         try check(exif?[kCGImagePropertyExifISOSpeedRatings as String] as? [Int] == [100], "camera EXIF ISO preserved")
         print("PASS: 6000×4000 JPEG export, unchanged original file, and EXIF preservation")
+
+        let smallTransfer = try jpeg(width: 1920, height: 1080)
+        var rejected2M = false
+        do {
+            _ = try await processor.processPhoto(smallTransfer, filename: "2M.JPG", look: cameraLook,
+                                                 expectedWidth: 1920, expectedHeight: 1080)
+        } catch { rejected2M = error.localizedDescription.contains("ZV-E10") }
+        try check(rejected2M, "matching PTP/JPEG 2M dimensions cannot bypass the independent camera-original size gate")
+        let enumerator = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)!
+        var kept2M = false
+        for case let url as URL in enumerator where url.lastPathComponent == "original.jpg" {
+            if try Data(contentsOf: url) == smallTransfer {
+                kept2M = true
+                let files = try FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(), includingPropertiesForKeys: nil)
+                try check(files.count == 1, "failed size verification retains source only, never creates an export for Photos")
+            }
+        }
+        try check(kept2M, "failed original-size verification still retains exact received bytes")
+        print("PASS: 2M transfer rejected before export while original bytes are retained")
 
         let rotatedSource = try jpeg(width: 80, height: 40, orientation: 6)
         let rotated = try await processor.processPhoto(rotatedSource, filename: "portrait.jpg", settings: FilterSettings(preset: .mono), lut: nil)

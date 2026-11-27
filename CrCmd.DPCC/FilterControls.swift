@@ -61,6 +61,30 @@ struct FilterControls: View {
                     .font(.caption)
                     .disabled(viewModel.cameraStatus != "connected" || viewModel.isPhotoBusy)
             }
+            if viewModel.isOriginalZVE10, viewModel.cameraStatus == "connected",
+               viewModel.automaticallyReceivePhotos, !viewModel.photoReceptionReady {
+                VStack(alignment: .leading, spacing: 6) {
+                    Button("按相机现有设置校验试拍") { viewModel.useCurrentCameraSettingsForTrial() }
+                        .buttonStyle(.bordered)
+                        .disabled(viewModel.isPhotoBusy || viewModel.isWaitingForPhoto)
+                    Text("已手动设为电脑+拍摄装置、原始、JPEG 时可使用。接收到的 JPEG 会按 ZV-E10 拍摄尺寸校验，2M 图不会被当作原图导出；SD 卡保存由相机当前设置决定。")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if viewModel.usesManualPhotoReception {
+                Label("校验试拍已启用 · 收到后核对实际 JPEG 尺寸", systemImage: "checkmark.shield")
+                    .font(.caption)
+            }
+            if !viewModel.photoReceptionDiagnostics.isEmpty {
+                DisclosureGroup("原图接收诊断") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(viewModel.photoReceptionDiagnostics).font(.system(.caption2, design: .monospaced))
+                            .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                        ShareLink(item: viewModel.photoReceptionDiagnostics) { Label("分享诊断文本", systemImage: "square.and.arrow.up") }
+                            .font(.caption)
+                    }.padding(.top, 8)
+                }
+            }
             if let error = viewModel.photoError {
                 HStack(alignment: .top) {
                     Text(error).font(.caption).foregroundStyle(.red)

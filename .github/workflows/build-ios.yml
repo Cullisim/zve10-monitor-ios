@@ -41,10 +41,12 @@ jobs:
           set -euo pipefail
           xcrun swiftc -swift-version 5 -parse-as-library -O \
             CrCmd.DPCC/PhotoTypes.swift \
+            CrCmd.DPCC/PhotoReception.swift \
             CrCmd.DPCC/CubeLUT.swift \
             CrCmd.DPCC/BundledLUTLibrary.swift \
             CrCmd.DPCC/ImageProcessingService.swift \
             Tests/PhotoPipelineTests.swift \
+            Tests/PhotoReceptionTests.swift \
             -o "$RUNNER_TEMP/PhotoPipelineTests"
           "$RUNNER_TEMP/PhotoPipelineTests"
 
@@ -91,7 +93,7 @@ jobs:
           assert icon[:8] == b"\x89PNG\r\n\x1a\n"
           width, height, depth, color = struct.unpack(">IIBB", icon[16:26])
           assert (width, height, depth, color) == (1024, 1024, 8, 2), "App icon must be opaque RGB 1024 square"
-          assert info["CFBundleShortVersionString"] == "1.6" and info["CFBundleVersion"] == "6"
+          assert info["CFBundleShortVersionString"] == "1.7" and info["CFBundleVersion"] == "7"
           print("Verified app metadata, icon, and 16 bundled LUTs including 8 Fuji approximations:", info["CFBundleShortVersionString"])
           PY
 
