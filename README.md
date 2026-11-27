@@ -2,13 +2,14 @@
 
 An experimental full-screen monitor based on [sohtamei/CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios), with the upstream source and license preserved.
 
-- Full-width live preview and a full-screen viewer with portrait/landscape support.
+- Full-width live preview; opening the full-screen monitor explicitly requests landscape orientation.
 - Tap the preview or **Full screen** to open; tap the image to hide controls; use **Close** to return.
-- Keeps the complete camera frame visible with its original aspect ratio.
+- The default fit mode keeps the complete camera frame visible. Use **铺满屏幕** to fill the display by cropping the edges, and **完整画面** to return to fit.
+- Closing the monitor restores the previous interface orientation.
 - Reuses the existing USB/PTP camera session.
 - GitHub Actions builds an unsigned IPA on source changes to `main`, or on manual request.
 
-The upstream App Store version has been tested with an original ZV-E10. The full-screen modification passed an iPhoneOS Release build with Xcode 26.6 on November 27, 2026; the unsigned IPA was packaged successfully. On-device validation of this modified version is still pending. It does not yet add filters or automatic full-resolution photo transfer.
+The upstream App Store version and modified version 1.1 have connected to an original ZV-E10 and displayed live view on an iPhone 16 Pro. Version 1.1 could remain in portrait when opening full screen. Version 1.2 adds an explicit landscape request and fit/fill controls; these new behaviors still require device validation. It does not yet add filters or automatic full-resolution photo transfer.
 
 [First successful build and IPA artifact](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/45953417885) · [All builds](https://github.com/Cullisim/zve10-monitor-ios/actions)
 

@@ -1,10 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// Shows the entire camera frame, including when the preview and screen have
-/// different aspect ratios. Black bars preserve the original field of view.
+/// Fit preserves the entire camera frame. Fill deliberately crops the edges
+/// when the camera and display have different aspect ratios.
 struct LiveViewImage: View {
     let jpegData: Data
+    var contentMode: ContentMode = .fit
 
     var body: some View {
         GeometryReader { geometry in
@@ -14,8 +15,9 @@ struct LiveViewImage: View {
                 if let image = UIImage(data: jpegData) {
                     Image(uiImage: image)
                         .resizable()
-                        .scaledToFit()
+                        .aspectRatio(contentMode: contentMode)
                         .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
                         .accessibilityLabel("Camera live view")
                 } else {
                     ProgressView("Waiting for camera image…")
@@ -33,13 +35,17 @@ struct LiveViewMonitor: View {
     // camera connection or start a second live-view timer.
     @ObservedObject var viewModel: CameraViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("monitorFillScreen") private var fillsScreen = false
     @State private var areControlsVisible = true
+    @State private var rotationError: String?
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            LiveViewImage(jpegData: viewModel.jpegData)
+            LiveViewImage(jpegData: viewModel.jpegData, contentMode: fillsScreen ? .fill : .fit)
+                .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture {
                     withAnimation(.easeInOut(duration: 0.15)) {
@@ -59,6 +65,18 @@ struct LiveViewMonitor: View {
                         Spacer()
 
                         Button {
+                            fillsScreen.toggle()
+                        } label: {
+                            Label(fillsScreen ? "完整画面" : "铺满屏幕",
+                                  systemImage: fillsScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(.black.opacity(0.65), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("铺满屏幕会裁切部分画面；完整画面保留全部取景范围")
+
+                        Button {
                             dismiss()
                         } label: {
                             Label("Close", systemImage: "xmark")
@@ -72,7 +90,9 @@ struct LiveViewMonitor: View {
 
                     Spacer()
 
-                    Text("Rotate for landscape · Tap the image to hide controls")
+                    Text(rotationError != nil
+                         ? "请关闭竖排方向锁定，再横放手机"
+                         : fillsScreen ? "铺满模式会裁切部分画面 · 点按隐藏按钮" : "完整画面 · 点按隐藏按钮")
                         .font(.caption)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 12)
@@ -86,6 +106,13 @@ struct LiveViewMonitor: View {
         }
         .preferredColorScheme(.dark)
         .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .background {
+            MonitorLandscapeOrientation(isSceneActive: scenePhase == .active) { error in
+                rotationError = error
+            }
+            .frame(width: 0, height: 0)
+        }
         .onChange(of: viewModel.cameraStatus) { _, status in
             if status != "connected" {
                 dismiss()

@@ -45,6 +45,18 @@ jobs:
             INFOPLIST_KEY_CFBundleDisplayName="ZV-E10 Monitor" \
             build
 
+      - name: Verify built app orientation metadata
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, plistlib
+          app = pathlib.Path(os.environ["RUNNER_TEMP"]) / "ZVE10Build/Build/Products/Release-iphoneos/CrCmd DPCC.app"
+          info = plistlib.loads((app / "Info.plist").read_bytes())
+          landscape = {"UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"}
+          for key in ("UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~iphone"):
+              assert landscape.issubset(info.get(key, [])), f"Missing landscape support: {key}"
+          print("Verified landscape orientations in built Info.plist:", info["CFBundleShortVersionString"])
+          PY
+
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
