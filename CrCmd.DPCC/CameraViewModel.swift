@@ -37,6 +37,7 @@ final class CameraViewModel: ObservableObject {
     @Published var photoReceptionReady = false
     @Published var usesManualPhotoReception = false
     @Published var photoReceptionDiagnostics = ""
+    @Published var cameraTelemetry = CameraTelemetry()
     @Published var isConfiguringPhotos = false
     @Published var isCapturingPhoto = false
     @Published var isReceivingPhoto = false
@@ -146,7 +147,9 @@ final class CameraViewModel: ObservableObject {
         }
 
         manager.onDpUpdated = { [weak self] in
-            self?.updateDPCC()
+            guard let self else { return }
+            self.cameraTelemetry = CameraTelemetry(records: self.manager.monitoringProperties)
+            self.updateDPCC()
         }
         manager.onPhotoAvailable = { [weak self] in self?.receiveQueuedPhoto() }
         manager.onCaptureDetected = { [weak self] in

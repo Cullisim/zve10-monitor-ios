@@ -8,6 +8,7 @@ struct FilterControls: View {
     @State private var isImporting = false
     @State private var importIsLUT = true
     @State private var showsPhoto = false
+    @AppStorage("monitorShowParameters") private var showsParameters = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -51,6 +52,7 @@ struct FilterControls: View {
                 .disabled(viewModel.isPhotoBusy || viewModel.isWaitingForPhoto)
             Toggle("导出后同时保存到系统相册", isOn: $viewModel.automaticallySaveToPhotos)
             Toggle("拍摄后短暂回看实际成片", isOn: $viewModel.automaticallyReviewPhotos)
+            Toggle("在取景画面显示拍摄参数", isOn: $showsParameters)
             if viewModel.libraryPermissionDenied {
                 Button("开启相册权限") { viewModel.openPhotoPermissionSettings() }
             }

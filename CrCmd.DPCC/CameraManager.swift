@@ -38,6 +38,7 @@ final class CameraManager: NSObject {
     private var photoPropertyRecords: [UInt16: SonyPropertyRecord] = [:]
     private var photoSetupFailure = ""
     private var lastCommandFailure = ""
+    var monitoringProperties: [SonyPropertyRecord] { Array(photoPropertyRecords.values) }
 
     var photoReceptionDiagnostics: String {
         let summary = SonyPhotoSetup.describe(Array(photoPropertyRecords.values), version: photoProtocolVersion)

@@ -4,6 +4,7 @@ struct ContentView: View {
     @StateObject private var vm = CameraViewModel()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("autoOpenMonitor") private var autoOpenMonitor = true
+    @AppStorage("monitorShowParameters") private var showsParameters = true
     @State private var isMonitorPresented = false
     @State private var showsPhoto = false
 
@@ -69,10 +70,18 @@ struct ContentView: View {
         LiveViewImage(image: vm.previewImage)
             .aspectRatio(vm.previewImage.map { $0.size.width / max(1, $0.size.height) } ?? (16.0 / 9.0), contentMode: .fit)
             .overlay(alignment: .topLeading) {
-                if vm.previewImage != nil {
-                    Text("\(vm.isLiveview ? "实时" : "已暂停") · \(vm.filterSettings.preset.title)").font(.caption.bold())
-                        .padding(8).background(.black.opacity(0.6), in: Capsule()).padding(8).foregroundStyle(.white)
-                }
+                VStack(alignment: .leading, spacing: 7) {
+                    if vm.previewImage != nil {
+                        Text(showsParameters ? (vm.isLiveview ? "实时" : "已暂停") : "\(vm.isLiveview ? "实时" : "已暂停") · \(vm.monitorFilterTitle)")
+                            .font(.caption.bold()).padding(8).background(.black.opacity(0.6), in: Capsule()).foregroundStyle(.white)
+                    }
+                    if showsParameters, vm.cameraStatus == "connected" {
+                        CameraParameterOverlay(telemetry: vm.cameraTelemetry, filterTitle: vm.monitorFilterTitle,
+                                               intensity: vm.filterSettings.intensity,
+                                               isBusy: vm.isReceivingPhoto || vm.isProcessingPhoto,
+                                               isPreviewCurrent: vm.isPreviewCurrent)
+                    }
+                }.padding(8)
             }
             .overlay { PhotoReviewFlash(viewModel: vm) }
             .overlay(alignment: .bottomTrailing) {

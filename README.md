@@ -27,6 +27,35 @@ GitHub Actions runs native Core Image tests on macOS before the iPhone build, in
 
 See [Windows build, signing and device-test instructions](WINDOWS-TESTING.md). The App Store link below installs the original upstream app, without these local modifications.
 
+## Live camera parameter overlay (1.8)
+
+The phone monitor now shows camera-reported shooting mode, aperture, shutter,
+ISO, exposure compensation, white balance, and battery when available, plus the
+selected App filter and strength. The same panel appears in landscape and the
+normal preview. Use **参数** in the full-screen toolbar or **在取景画面显示拍摄参数**
+in settings to toggle it; the preference is shared and persisted.
+
+The display reuses the existing serialized property refresh/event path. A single
+one-second refresh timer also updates settings when automatic photo reception is
+off, and remains paused during camera/file operations. It does not create a new
+camera session or write camera settings. Disconnection clears displayed values;
+missing or unsupported fields show a dash. Values older than three seconds are
+marked as not updated, and file transfer/processing pauses are identified.
+
+Sony packed rational shutter speeds, aperture hundredths, ISO mode bits, signed
+thousandth-EV compensation, and 16/32-bit exposure modes are decoded for display.
+Auto ISO is shown as AUTO when the camera does not supply a measured sensitivity.
+Auto/preset WB never shows a stored manual Kelvin value as if it were the current
+white balance. **相机 EV** is distinct from the App filter's exposure adjustment.
+The overlay is SwiftUI only; it is not burned into previews or exported JPEGs.
+
+Native tests cover units, sentinels, signed values, missing/stale data and white
+balance semantics, alongside the existing photo-transfer/filter regressions.
+The cloud workflow also renders the shared panel at portrait and landscape
+phone widths for visual inspection. The 1.7 photo reception workflow has been
+reported working on the user's ZV-E10; the new parameter readouts still require
+on-device comparison against the camera screen.
+
 ## Original-photo reception compatibility (1.7)
 
 Preparation now sets **PC+Camera first**, refreshes dependent properties after

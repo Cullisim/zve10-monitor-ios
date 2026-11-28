@@ -45,13 +45,29 @@ jobs:
           xcrun swiftc -swift-version 5 -parse-as-library -O \
             CrCmd.DPCC/PhotoTypes.swift \
             CrCmd.DPCC/PhotoReception.swift \
+            CrCmd.DPCC/CameraTelemetry.swift \
             CrCmd.DPCC/CubeLUT.swift \
             CrCmd.DPCC/BundledLUTLibrary.swift \
             CrCmd.DPCC/ImageProcessingService.swift \
             Tests/PhotoPipelineTests.swift \
             Tests/PhotoReceptionTests.swift \
+            Tests/CameraTelemetryTests.swift \
             -o "$RUNNER_TEMP/PhotoPipelineTests"
           "$RUNNER_TEMP/PhotoPipelineTests"
+
+      - name: Render camera parameter overlay for visual QA
+        run: |
+          set -euo pipefail
+          xcrun swiftc -swift-version 5 -parse-as-library -O \
+            CrCmd.DPCC/PhotoTypes.swift \
+            CrCmd.DPCC/PhotoReception.swift \
+            CrCmd.DPCC/CubeLUT.swift \
+            CrCmd.DPCC/BundledLUTLibrary.swift \
+            CrCmd.DPCC/CameraTelemetry.swift \
+            CrCmd.DPCC/CameraParameterOverlay.swift \
+            Tests/CameraTelemetryRender.swift \
+            -o "$RUNNER_TEMP/CameraTelemetryRender"
+          "$RUNNER_TEMP/CameraTelemetryRender"
 
       - name: Build unsigned iPhone app
         run: |
@@ -96,7 +112,7 @@ jobs:
           assert icon[:8] == b"\x89PNG\r\n\x1a\n"
           width, height, depth, color = struct.unpack(">IIBB", icon[16:26])
           assert (width, height, depth, color) == (1024, 1024, 8, 2), "App icon must be opaque RGB 1024 square"
-          assert info["CFBundleShortVersionString"] == "1.7" and info["CFBundleVersion"] == "7"
+          assert info["CFBundleShortVersionString"] == "1.8" and info["CFBundleVersion"] == "8"
           print("Verified app metadata, icon, and 16 bundled LUTs including 8 Fuji approximations:", info["CFBundleShortVersionString"])
           PY
 
@@ -116,5 +132,13 @@ jobs:
         with:
           name: ZVE10Monitor-unsigned
           path: build/ZVE10Monitor-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload parameter overlay previews
+        uses: actions/upload-artifact@v7
+        with:
+          name: CameraParameter-previews
+          path: build/telemetry-previews/*.png
           if-no-files-found: error
           retention-days: 14

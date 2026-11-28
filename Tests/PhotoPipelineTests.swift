@@ -280,6 +280,7 @@ struct PhotoPipelineTests {
 
     static func main() async throws {
         try testProtocol()
+        try testCameraTelemetry()
         try await testPhotoReception()
         try testLUT()
         try testSaveTracking()

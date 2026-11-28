@@ -4,6 +4,9 @@ import Photos
 import CryptoKit
 
 extension CameraViewModel {
+    var monitorFilterTitle: String {
+        filterSettings.preset == .custom ? (importedLUT?.title ?? filterSettings.preset.title) : filterSettings.preset.title
+    }
     var isOriginalZVE10: Bool {
         let name = cameraName.uppercased().filter { $0.isLetter || $0.isNumber }
         return name == "ZVE10" || name == "SONYZVE10"
@@ -39,6 +42,7 @@ extension CameraViewModel {
         isPreviewCurrent = false
         usesManualPhotoReception = false
         photoReceptionDiagnostics = ""
+        cameraTelemetry = CameraTelemetry()
         isLiveview = false
         jpegData = Data()
         previewImage = nil
@@ -101,7 +105,7 @@ extension CameraViewModel {
     func startPhotoMonitoring() {
         photoTimer?.invalidate()
         photoTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self, self.cameraStatus == "connected", self.automaticallyReceivePhotos, !self.isPhotoBusy else { return }
+            guard let self, self.cameraStatus == "connected", !self.isPhotoBusy else { return }
             self.manager.getAllDP(onlyDiff: false)
         }
         if automaticallyReceivePhotos { preparePhotoReception() }

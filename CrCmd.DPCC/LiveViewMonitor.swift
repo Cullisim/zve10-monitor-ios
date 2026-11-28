@@ -37,6 +37,7 @@ struct LiveViewMonitor: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("monitorFillScreen") private var fillsScreen = false
+    @AppStorage("monitorShowParameters") private var showsParameters = true
     @State private var areControlsVisible = true
     @State private var rotationError: String?
     @State private var showsFilters = false
@@ -69,6 +70,14 @@ struct LiveViewMonitor: View {
 
                         Spacer()
 
+                        Button { showsParameters.toggle() } label: {
+                            Label("参数", systemImage: "info.circle")
+                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .background(.black.opacity(0.65), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(showsParameters ? "隐藏拍摄参数" : "显示拍摄参数")
+
                         Button { isPaletteVisible.toggle() } label: {
                             Label("滤镜", systemImage: "camera.filters")
                                 .padding(.horizontal, 12).padding(.vertical, 8)
@@ -78,7 +87,7 @@ struct LiveViewMonitor: View {
                         Button { showsFilters = true } label: {
                             Image(systemName: "gearshape")
                                 .padding(9).background(.black.opacity(0.65), in: Circle())
-                        }.buttonStyle(.plain).accessibilityLabel("滤镜与自动保存设置")
+                        }.buttonStyle(.plain).accessibilityLabel("监看、滤镜与自动保存设置")
 
                         Button {
                             fillsScreen.toggle()
@@ -102,6 +111,15 @@ struct LiveViewMonitor: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Close full-screen live view")
+                    }
+
+                    if showsParameters {
+                        CameraParameterOverlay(telemetry: viewModel.cameraTelemetry,
+                                               filterTitle: viewModel.monitorFilterTitle,
+                                               intensity: viewModel.filterSettings.intensity,
+                                               isBusy: viewModel.isReceivingPhoto || viewModel.isProcessingPhoto,
+                                               isPreviewCurrent: viewModel.isPreviewCurrent, compact: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
 
                     Spacer()
