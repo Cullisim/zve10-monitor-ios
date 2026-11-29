@@ -20,7 +20,7 @@ struct ContentView: View {
                 }
                 DisclosureGroup("滤镜与保存设置") {
                     VStack(alignment: .leading, spacing: 12) {
-                        Toggle("连接后自动横屏监看", isOn: $autoOpenMonitor)
+                        Toggle("连接后自动进入监看", isOn: $autoOpenMonitor)
                         FilterControls(viewModel: vm, showsPresetSelection: false)
                     }.padding(.top, 12)
                 }
@@ -86,7 +86,7 @@ struct ContentView: View {
             .overlay { PhotoReviewFlash(viewModel: vm) }
             .overlay(alignment: .bottomTrailing) {
                 Button { isMonitorPresented = true } label: {
-                    Label("横屏监看", systemImage: "arrow.up.left.and.arrow.down.right")
+                    Label("全屏监看", systemImage: "arrow.up.left.and.arrow.down.right")
                         .font(.caption).padding(9).background(.black.opacity(0.65), in: Capsule())
                 }.foregroundStyle(.white).padding(8).disabled(vm.cameraStatus != "connected")
             }

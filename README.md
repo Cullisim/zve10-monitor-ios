@@ -2,7 +2,7 @@
 
 An experimental full-screen monitor based on [sohtamei/CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios), with the upstream source and license preserved.
 
-- Full-width live preview; opening the full-screen monitor explicitly requests landscape orientation.
+- Full-width live preview with phone-following portrait/landscape rotation and an optional landscape-only preference.
 - Tap the preview or **Full screen** to open; tap the image to hide controls; use **Close** to return.
 - The default fit mode keeps the complete camera frame visible. Use **铺满屏幕** to fill the display by cropping the edges, and **完整画面** to return to fit.
 - Closing the monitor restores the previous interface orientation.
@@ -26,6 +26,37 @@ GitHub Actions runs native Core Image tests on macOS before the iPhone build, in
 [First successful build and IPA artifact](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/45953417885) · [All builds](https://github.com/Cullisim/zve10-monitor-ios/actions)
 
 See [Windows build, signing and device-test instructions](WINDOWS-TESTING.md). The App Store link below installs the original upstream app, without these local modifications.
+
+## Phone rotation and level (1.9)
+
+Full-screen monitoring now defaults to **跟随手机**, supporting portrait and both
+landscape orientations; **保持横屏** is available in settings and still follows
+left/right landscape flips. Portrait uses a two-row toolbar and a separate
+status/shutter row so controls stay usable. The normal page calls this entry
+**全屏监看**. Rotation updates the interface and viewport, never the exported JPEG.
+
+A Core Motion device-motion stream supplies phone gravity at 20 Hz while the
+monitor is visible and active. Stable gravity directions trigger exact scene
+orientation requests after a 280 ms debounce, with diagonal/flat-pose rejection.
+The controller observes `effectiveGeometry` and computes level relative to the
+actual interface orientation, not a pending request. UIKit device notifications
+provide a fallback when motion samples are unavailable. Scene policies are
+owned by individual monitor instances and released on dismissal; stale monitors
+cannot overwrite the geometry of a newly opened monitor. Updates stop in the
+background and on dismissal. Geometry request errors remain visible.
+
+**显示手机水平仪** toggles the phone roll/pitch overlay. It appears beside the
+parameter strip in landscape and at the centre in portrait. Within one degree
+of horizontal roll it turns green; flat-phone poses are explicitly marked as
+indeterminate. This measures the **phone**, not the ZV-E10. It only assists camera
+levelling when phone and camera are rigidly mounted and aligned. No remote
+camera pitch/roll is inferred from the phone sensor.
+
+Native tests cover portrait/landscape mappings, a 180-degree landscape flip,
+debounce, flat/invalid data, pitch, and orientation-relative roll. The cloud
+workflow renders level and parameter panels together for visual QA and retains
+all previous photo-transfer/filter tests. Real sensor-driven UIKit rotation,
+system orientation lock, and sensor access still require iPhone validation.
 
 ## Live camera parameter overlay (1.8)
 

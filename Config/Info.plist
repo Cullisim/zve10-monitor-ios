@@ -6,5 +6,7 @@
     <true/>
     <key>LSSupportsOpeningDocumentsInPlace</key>
     <true/>
+    <key>NSMotionUsageDescription</key>
+    <string>读取手机重力方向，用于监看画面随手机旋转和显示手机水平仪。</string>
 </dict>
 </plist>

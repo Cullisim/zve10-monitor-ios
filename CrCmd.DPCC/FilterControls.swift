@@ -9,6 +9,8 @@ struct FilterControls: View {
     @State private var importIsLUT = true
     @State private var showsPhoto = false
     @AppStorage("monitorShowParameters") private var showsParameters = true
+    @AppStorage("monitorShowPhoneLevel") private var showsPhoneLevel = true
+    @AppStorage("monitorRotationMode") private var rotationModeRaw = MonitorRotationMode.automatic.rawValue
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -53,6 +55,12 @@ struct FilterControls: View {
             Toggle("导出后同时保存到系统相册", isOn: $viewModel.automaticallySaveToPhotos)
             Toggle("拍摄后短暂回看实际成片", isOn: $viewModel.automaticallyReviewPhotos)
             Toggle("在取景画面显示拍摄参数", isOn: $showsParameters)
+            Picker("监看屏幕方向", selection: $rotationModeRaw) {
+                ForEach(MonitorRotationMode.allCases) { mode in Text(mode.title).tag(mode.rawValue) }
+            }.pickerStyle(.segmented)
+            Toggle("显示手机水平仪", isOn: $showsPhoneLevel)
+            Text("水平仪测量手机的横倾与俯仰；手机与相机固定并对齐时，可用于辅助判断相机水平。")
+                .font(.caption).foregroundStyle(.secondary)
             if viewModel.libraryPermissionDenied {
                 Button("开启相册权限") { viewModel.openPhotoPermissionSettings() }
             }

@@ -40,5 +40,46 @@ import UniformTypeIdentifiers
             guard CGImageDestinationFinalize(destination) else { throw PhotoPipelineError.message("Could not save overlay rendering") }
             print("Rendered camera parameter overlay:", name, image.width, image.height)
         }
+        let tilt = 10.0 * Double.pi / 180
+        let levels: [(String, PhoneGravity, MonitorScreenOrientation)] = [
+            ("level-left", PhoneGravity(x: 1, y: 0, z: 0), .landscapeLeft),
+            ("level-right", PhoneGravity(x: -1, y: 0, z: 0), .landscapeRight),
+            ("level-portrait", PhoneGravity(x: sin(tilt), y: -cos(tilt), z: 0), .portrait),
+            ("level-flat", PhoneGravity(x: 0, y: 0, z: -1), .portrait),
+        ]
+        for (name, gravity, orientation) in levels {
+            let content = ZStack {
+                Color(red: 0.1, green: 0.22, blue: 0.26)
+                PhoneLevelOverlay(reading: PhoneLevelReading(gravity: gravity, orientation: orientation))
+            }.frame(width: 351, height: 160).environment(\.colorScheme, .dark)
+            let renderer = ImageRenderer(content: content)
+            renderer.scale = 2
+            guard let image = renderer.cgImage,
+                  let destination = CGImageDestinationCreateWithURL(folder.appendingPathComponent(name + ".png") as CFURL,
+                                                                    UTType.png.identifier as CFString, 1, nil) else {
+                throw PhotoPipelineError.message("Could not render phone level")
+            }
+            CGImageDestinationAddImage(destination, image, nil)
+            guard CGImageDestinationFinalize(destination) else { throw PhotoPipelineError.message("Could not save phone level") }
+            print("Rendered phone level:", name, image.width, image.height)
+        }
+        let combined = ZStack(alignment: .topLeading) {
+            Color(red: 0.1, green: 0.22, blue: 0.26)
+            HStack(alignment: .top, spacing: 8) {
+                CameraParameterPanel(telemetry: telemetry, filterTitle: "经典正片", intensity: 0.85, compact: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                PhoneLevelOverlay(reading: PhoneLevelReading(gravity: PhoneGravity(x: 1, y: 0, z: 0), orientation: .landscapeLeft), compact: true)
+            }.padding(10)
+        }.frame(width: 640, height: 160).environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: combined)
+        renderer.scale = 2
+        guard let image = renderer.cgImage,
+              let destination = CGImageDestinationCreateWithURL(folder.appendingPathComponent("landscape-with-level.png") as CFURL,
+                                                                UTType.png.identifier as CFString, 1, nil) else {
+            throw PhotoPipelineError.message("Could not render combined monitor controls")
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw PhotoPipelineError.message("Could not save combined monitor controls") }
+        print("Rendered phone level: combined landscape", image.width, image.height)
     }
 }
