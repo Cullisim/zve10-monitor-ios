@@ -109,7 +109,7 @@ struct MonitorOrientationDriver: UIViewControllerRepresentable {
             if deviceObserver == nil {
                 UIDevice.current.beginGeneratingDeviceOrientationNotifications()
                 deviceObserver = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-                    Task { @MainActor in self?.updateRotation(useDeviceNotification: true) }
+                    Task { @MainActor [weak self] in self?.updateRotation(useDeviceNotification: true) }
                 }
             }
             updateRotation()
@@ -150,7 +150,7 @@ struct MonitorOrientationDriver: UIViewControllerRepresentable {
                 MonitorOrientationPolicy.register(mode, scene: scene, owner: owner)
                 MonitorOrientationPolicy.invalidateControllers(in: scene)
                 geometryObserver = scene.observe(\.effectiveGeometry, options: [.new]) { [weak self] _, _ in
-                    Task { @MainActor in self?.reportActualOrientation() }
+                    Task { @MainActor [weak self] in self?.reportActualOrientation() }
                 }
             }
             guard MonitorOrientationPolicy.owns(scene, owner: owner) else { return }
