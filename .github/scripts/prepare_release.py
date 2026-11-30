@@ -84,7 +84,8 @@ def main():
     shutil.copyfile(args.ipa, output / ("ZVE10Monitor-" + args.tag + "-unsigned.ipa"))
     source = output / ("zve10-monitor-ios-" + args.tag + "-source.zip")
     prefix = "zve10-monitor-ios-" + args.tag + "/"
-    subprocess.run(["git", "archive", "--format=zip", "--prefix=" + prefix,
+    # Keep source ZIP bytes independent of a Windows checkout's CRLF policy.
+    subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=zip", "--prefix=" + prefix,
                     "--output=" + str(source), "HEAD"], cwd=ROOT, check=True)
     with zipfile.ZipFile(source) as archive:
         require(archive.testzip() is None, "Corrupt source archive")
