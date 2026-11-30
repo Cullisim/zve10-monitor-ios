@@ -1,0 +1,17 @@
+ZV-E10 Monitor for iOS
+
+Derived from CrCmd.DPCC.ios by SohtaMei / sohtamei:
+https://github.com/sohtamei/CrCmd.DPCC.ios
+Upstream base commit: c46fc57b45233421c4d95ee358ae067b7d0285dc
+The upstream Apache License 2.0 is preserved in LICENSE.
+The original upstream README is preserved in UPSTREAM-README.md.
+
+This community version is maintained by Cullisim. Changes include a ZV-E10
+monitor interface, live JPEG filters and LUT import, original-photo reception
+and export, Photos saving, camera telemetry, interface rotation, phone-level
+display, automated validation and release tooling. Git history identifies
+individual modifications. It is not an official Sony, Apple or FUJIFILM app.
+
+Third-party LUTs and colour-engine source retain their own CC0-1.0 or MIT
+terms. See THIRD-PARTY-NOTICES.md and Resources/PhotoLooks.bundle for their
+original notices and file-level provenance.

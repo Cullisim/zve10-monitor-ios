@@ -1,0 +1,29 @@
+2026-11-29T12:58:24.7628480Z PASS: 8 reproducible JPEG film-style LUTs, pinned MIT source, neutral WB recipes and reference colours (check only)
+2026-11-29T12:58:44.6820520Z Tests/PhotoPipelineTests.swift:319:36: warning: instance method 'makeIterator' is unavailable from asynchronous contexts; this is an error in the Swift 6 language mode
+2026-11-29T12:58:44.6830020Z     |                                    `- warning: instance method 'makeIterator' is unavailable from asynchronous contexts; this is an error in the Swift 6 language mode
+2026-11-29T12:58:56.2138040Z PASS: bounded PTP original-photo metadata and Sony transfer properties
+2026-11-29T12:58:56.2139850Z PASS: live camera parameter units, rational shutter, ISO flags, signed EV, truthful WB/missing values and stale-state handling
+2026-11-29T12:58:56.2141230Z PASS: portrait/landscape gravity mapping, 180-degree flip, orientation debounce, flat-pose rejection and interface-relative phone level
+2026-11-29T12:58:56.2142480Z PASS: Sony legacy/single-list parsing, destination-first setup, delayed readback without events, disabled RAW+J, explicit failures and ZV-E10 size gate
+2026-11-29T12:58:56.2143790Z PASS: LUT validation, channel order, color-space mapping, and strength
+2026-11-29T12:58:56.2147240Z PASS: automatic/manual save deduplication, failure retry, and saved-state persistence
+2026-11-29T12:58:56.2149110Z PASS: 16 distinct bundled LUTs, eight Fuji approximations, category coverage, integrity and provenance checks
+2026-11-29T12:58:56.2157870Z PASS: Core Image matches all 72 source-engine reference colours; ACROS stays monochrome
+2026-11-29T12:58:56.2158700Z PASS: all 23 looks match preview/export within JPEG tolerance for sRGB and Adobe RGB inputs; capture reference and recipe remain fixed
+2026-11-29T12:58:56.2172280Z PASS: 6000×4000 JPEG export, unchanged original file, and EXIF preservation
+2026-11-29T12:58:56.2172870Z PASS: 2M transfer rejected before export while original bytes are retained
+2026-11-29T12:58:56.2173610Z PASS: portrait EXIF orientation and reprocessing from the original
+2026-11-29T12:58:56.2174650Z PASS: invalid/RAW inputs cannot masquerade as full-resolution JPEG; original retained
+2026-11-29T12:58:56.2175170Z All photo pipeline tests passed.
+2026-11-29T12:59:11.3636340Z Rendered camera parameter overlay: landscape 1472 320
+2026-11-29T12:59:11.3661850Z Rendered camera parameter overlay: portrait 702 320
+2026-11-29T12:59:11.3684780Z Rendered camera parameter overlay: waiting 702 320
+2026-11-29T12:59:11.3687880Z Rendered phone level: level-left 702 320
+2026-11-29T12:59:11.3700380Z Rendered phone level: level-right 702 320
+2026-11-29T12:59:11.3707210Z Rendered phone level: level-portrait 702 320
+2026-11-29T12:59:11.3708780Z Rendered phone level: level-flat 702 320
+2026-11-29T12:59:11.3709700Z Rendered phone level: combined landscape 1280 320
+2026-11-29T12:59:51.7440210Z 2026-11-29 12:59:51.683 appintentsmetadataprocessor[3841:14853] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+2026-11-29T12:59:51.9752740Z ** BUILD SUCCEEDED **
+2026-11-29T12:59:52.4053240Z Verified app metadata, icon, and 16 bundled LUTs including 8 Fuji approximations: 1.9
+Local verification: artifact SHA256, archive/IPA CRC, version 1.9/build 9, orientation masks, motion/photos descriptions, Files access and 16 LUT checksums passed.

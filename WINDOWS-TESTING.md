@@ -1,6 +1,6 @@
 # ZV-E10 大画面测试版
 
-基于上游 `sohtamei/CrCmd.DPCC.ios`，版本 `c46fc57`。App Store 原版及修改版 1.1 已在 iPhone 16 Pro 上通过 USB 连接初代 ZV-E10 并显示实时画面。用户反馈 1.1 全屏仍保持竖屏；1.2 修复横屏切换，新增铺满选项，需重新安装后验证。
+本项目基于上游 [sohtamei/CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios) 的 `c46fc57` 二次开发。当前公开测试版为 **v1.9（构建 9）**，可从 [Releases](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.9) 下载未签名 IPA。用户已反馈初代 ZV-E10 与 iPhone 16 Pro 的 USB 监看及 v1.7 原图接收可用；新增参数显示、旋转和手机水平仪仍需按下述步骤进行真机验证。原项目说明和许可证见仓库首页。
 
 ## 1.9 跟随手机旋转与手机水平仪
 

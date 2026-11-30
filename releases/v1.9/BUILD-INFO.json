@@ -1,0 +1,20 @@
+{
+  "version": "1.9",
+  "build": "9",
+  "commit": "5ae1bd2b7a763f1c2a8c49cdcbafecc91e3afcd2",
+  "run": "https://github.com/Cullisim/zve10-monitor-ios/actions/runs/46264979666",
+  "artifactID": 15312220652,
+  "artifactSHA256": "8dfa81338c73df04ec2559f7d7a6096617a8b587aa5288d6b7cbf3b871e0ef2e",
+  "ipaSHA256": "f95064ef5f7d9e693a8787bc5c4f4cfaefc813b5700ea4cde15d37f9de809e6b",
+  "ipaBytes": 10095774,
+  "bundleID": "local.zve10.monitor",
+  "builtInLUTs": 16,
+  "filterPresets": 23,
+  "runner": "macos-15",
+  "xcode": "26.3",
+  "validation": "Gravity direction/debounce/level tests; all photo-transfer and filter regressions; 8 rendered overlay previews; release iPhone build; archive digest, IPA CRC, metadata and 16 LUT hashes passed",
+  "phoneMotionDeviceVerified": false,
+  "liveCameraParametersDeviceVerified": false,
+  "upstreamRepository": "https://github.com/sohtamei/CrCmd.DPCC.ios",
+  "upstreamBaseCommit": "c46fc57b45233421c4d95ee358ae067b7d0285dc"
+}

@@ -1,243 +1,108 @@
 # ZV-E10 Monitor for iOS
 
-An experimental full-screen monitor based on [sohtamei/CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios), with the upstream source and license preserved.
+<img src="CrCmd.DPCC/Assets.xcassets/AppIcon.appiconset/icon.png" width="112" height="112" alt="ZV-E10 Monitor 摄影师图标">
 
-- Full-width live preview with phone-following portrait/landscape rotation and an optional landscape-only preference.
-- Tap the preview or **Full screen** to open; tap the image to hide controls; use **Close** to return.
-- The default fit mode keeps the complete camera frame visible. Use **铺满屏幕** to fill the display by cropping the edges, and **完整画面** to return to fit.
-- Closing the monitor restores the previous interface orientation.
-- Reuses the existing USB/PTP camera session.
-- Live filters (original, warm, clear, fade, process, noir), strength/exposure adjustment, and importing standard 2–64 point 3D `.cube` LUTs.
-- Version 1.6 adds a dedicated **富士风格** group with eight sRGB JPEG approximations inspired by Classic Chrome, Classic Neg., Nostalgic Neg., ASTIA, PRO Neg. Std, Velvia, ETERNA, and ACROS.
-- Version 1.5 bundles eight 33-point creative LUTs for normal JPEGs, grouped by portrait, landscape, and film/night scenes, plus a generated chibi photographer icon. The existing basic filters and custom `.cube` import remain available.
-- Version 1.4 puts live filter thumbnails directly on the monitor. Connect to start live view, tap a look, then shoot; advanced controls stay collapsed.
-- The App shutter waits for the selected look to appear, then freezes its recipe and displayed frame for that photo. The review screen compares the lossless capture-preview reference, exported JPEG, and original.
-- Automatic add-only Photos saving is on by default (existing explicit preferences are preserved). Failed saves keep local files and can be retried; successful exports are deduplicated across automatic/manual saving.
-- Receives the camera's queued full-size JPEG after an app/camera shutter press; uses the same filter graph for preview and full-resolution export.
-- Retains exact received original files, preserves JPEG pixel dimensions and camera EXIF (normalizing orientation), and supports reprocessing, Files sharing, and add-only Photos saving.
-- GitHub Actions builds an unsigned IPA on source changes to `main`, or on manual request.
+将 iPhone 作为 Sony ZV-E10 的 USB 实时监看屏：一键预览滤镜，拍摄后接收原尺寸 JPEG，套用拍摄时的滤镜并自动保存到手机相册。
 
-The upstream App Store version and modified version 1.1 have connected to an original ZV-E10 and displayed live view on an iPhone 16 Pro. Version 1.1 could remain in portrait when opening full screen. Version 1.2 adds an explicit landscape request and fit/fill controls. Version 1.3 adds the filter and original-JPEG processing pipeline; real-camera photo-transfer and new UI behavior require device validation. RAW development and writing custom-filtered files back to the camera SD card are outside this version.
+**本项目基于 [SohtaMei / sohtamei 的开源项目 CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios) 二次开发。** 相机连接、PTP / CrCommand 通信及原有控制功能来自上游；本仓库在此基础上增加面向 ZV-E10 的监看界面、实时滤镜、原尺寸照片处理、拍摄参数显示和手机水平仪。感谢原作者的开源贡献。
 
-The receiver requests **PC+Camera**, **PC Save Image Size: Original**, and **RAW+J PC Save Img: JPEG Only** when the camera exposes these controls. If preparation fails, use the camera's still-photo mode, set these options in its PC Remote menu, and tap **重新检查**. An actual received file is checked against its PTP object length and dimensions; no preview screenshot or artificial upscaling is used as a fallback.
+上游基础版本为 [`c46fc57`](https://github.com/sohtamei/CrCmd.DPCC.ios/tree/c46fc57b45233421c4d95ee358ae067b7d0285dc)，原始说明完整保留在 [UPSTREAM-README.md](UPSTREAM-README.md)，原 [Apache-2.0 许可证](LICENSE) 保持不变。本项目由 Cullisim 维护，是社区修改版，与 Sony、Apple、FUJIFILM 无隶属或官方背书关系。
 
-GitHub Actions runs native Core Image tests on macOS before the iPhone build, including a 6000×4000 JPEG export, EXIF orientation, source-file preservation, identity/non-identity LUT behavior, truncated PTP data, and invalid inputs. Version 1.4 adds preview/export pixel comparisons for all seven looks with sRGB and Adobe RGB JPEGs, immutable capture recipes/references, and save retry/deduplication checks. These comparisons use the same source image; a real ZV-E10 live-view stream can differ from its full-resolution JPEG and still needs on-device comparison.
+**当前公开测试版：v1.9（构建 9）。**
 
-[First successful build and IPA artifact](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/45953417885) · [All builds](https://github.com/Cullisim/zve10-monitor-ios/actions)
+[下载安装包](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.9) · [下载对应源码](https://github.com/Cullisim/zve10-monitor-ios/archive/refs/tags/v1.9.zip) · [Windows 安装与测试](WINDOWS-TESTING.md) · [反馈问题](https://github.com/Cullisim/zve10-monitor-ios/issues)
 
-See [Windows build, signing and device-test instructions](WINDOWS-TESTING.md). The App Store link below installs the original upstream app, without these local modifications.
+## 已有功能
 
-## Phone rotation and level (1.9)
+| 功能 | 说明 |
+| --- | --- |
+| USB 实时监看 | 复用上游相机连接，支持全屏显示、点按隐藏按钮 |
+| 横竖屏切换 | 默认跟随手机，支持竖屏及左右横屏；也可选择保持横屏 |
+| 完整画面 / 铺满屏幕 | 完整画面保留取景范围；铺满屏幕会裁切边缘 |
+| 实时滤镜 | 点击滤镜缩略图即可预览，可调强度与处理曝光 |
+| 内置 LUT | 16 个内置 LUT，含 8 个富士风格近似预设；共 23 个预设选项，含原色与自定义入口 |
+| 导入滤镜与照片 | 支持标准 2–64 点三维 `.cube` LUT，以及手动导入 JPEG |
+| 原尺寸 JPEG 处理 | 接收相机原图，保留原始文件与照片像素尺寸，输出 sRGB JPEG |
+| 自动保存与对照 | 自动存入系统相册；支持最近成片、拍摄时预览及原片对照，并可按新滤镜另存 |
+| 拍摄参数 | 显示相机上报的模式、光圈、快门、ISO、曝光补偿、白平衡及可用电量 |
+| 手机水平仪 | 根据手机重力方向显示倾斜，接近水平时变绿，可在设置中关闭 |
 
-Full-screen monitoring now defaults to **跟随手机**, supporting portrait and both
-landscape orientations; **保持横屏** is available in settings and still follows
-left/right landscape flips. Portrait uses a two-row toolbar and a separate
-status/shutter row so controls stay usable. The normal page calls this entry
-**全屏监看**. Rotation updates the interface and viewport, never the exported JPEG.
+App 快门会锁定当时显示的滤镜配方，接收到的原尺寸 JPEG 使用同一套滤镜算法导出。相机实时流与拍摄 JPEG 本身可能存在色调、曝光和分辨率差异，因此“使用同一算法”并不代表已经完成实拍色彩标定。
 
-A Core Motion device-motion stream supplies phone gravity at 20 Hz while the
-monitor is visible and active. Stable gravity directions trigger exact scene
-orientation requests after a 280 ms debounce, with diagonal/flat-pose rejection.
-The controller observes `effectiveGeometry` and computes level relative to the
-actual interface orientation, not a pending request. UIKit device notifications
-provide a fallback when motion samples are unavailable. Scene policies are
-owned by individual monitor instances and released on dismissal; stale monitors
-cannot overwrite the geometry of a newly opened monitor. Updates stop in the
-background and on dismissal. Geometry request errors remain visible.
+## 设备与验证范围
 
-**显示手机水平仪** toggles the phone roll/pitch overlay. It appears beside the
-parameter strip in landscape and at the centre in portrait. Within one degree
-of horizontal roll it turns green; flat-phone poses are explicitly marked as
-indeterminate. This measures the **phone**, not the ZV-E10. It only assists camera
-levelling when phone and camera are rigidly mounted and aligned. No remote
-camera pitch/roll is inferred from the phone sensor.
+- 当前工程最低系统要求为 **iOS / iPadOS 26.2**，已使用 Xcode 26.3 编译 iPhone Release 包。
+- 用户反馈的实测组合为 **初代 Sony ZV-E10 + iPhone 16 Pro**，USB 实时监看及 v1.7 原图接收流程已跑通。
+- v1.8 的相机参数读数、v1.9 的真实传感器旋转和水平仪仍需在设备上逐项核对；云端测试不能替代真机测试。
+- 本修改版主要围绕初代 ZV-E10 开发；上游列出的其他相机不代表本版本逐一验证。
+- 当前主要验证 USB 连接。保留的 IP 连接入口不作为已验证的 ZV-E10 无线方案。
 
-Native tests cover portrait/landscape mappings, a 180-degree landscape flip,
-debounce, flat/invalid data, pitch, and orientation-relative roll. The cloud
-workflow renders level and parameter panels together for visual QA and retains
-all previous photo-transfer/filter tests. Real sensor-driven UIKit rotation,
-system orientation lock, and sensor access still require iPhone validation.
+## 下载与安装
 
-## Live camera parameter overlay (1.8)
+前往 [v1.9 Releases](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.9)，下载 `ZVE10Monitor-v1.9-unsigned.ipa`。同页提供源码 ZIP、构建记录、许可证说明和 `SHA256SUMS.txt`。
 
-The phone monitor now shows camera-reported shooting mode, aperture, shutter,
-ISO, exposure compensation, white balance, and battery when available, plus the
-selected App filter and strength. The same panel appears in landscape and the
-normal preview. Use **参数** in the full-screen toolbar or **在取景画面显示拍摄参数**
-in settings to toggle it; the preference is shared and persisted.
+IPA 是**未签名安装包**，需要自行签名安装。Windows 用户可参考 [Sideloadly 官方网站](https://sideloadly.io/) 和本仓库的 [Windows 指引](WINDOWS-TESTING.md)；Mac 用户可通过 Xcode 选择自己的开发团队后编译安装。更新现有安装时，使用原来的 Apple 账号与 Bundle ID。
 
-The display reuses the existing serialized property refresh/event path. A single
-one-second refresh timer also updates settings when automatic photo reception is
-off, and remains paused during camera/file operations. It does not create a new
-camera session or write camera settings. Disconnection clears displayed values;
-missing or unsupported fields show a dash. Values older than three seconds are
-marked as not updated, and file transfer/processing pauses are identified.
+上游 App Store 页面对应原作者发布的版本，本仓库新增功能以这里提供的源码和 IPA 为准。
 
-Sony packed rational shutter speeds, aperture hundredths, ISO mode bits, signed
-thousandth-EV compensation, and 16/32-bit exposure modes are decoded for display.
-Auto ISO is shown as AUTO when the camera does not supply a measured sensitivity.
-Auto/preset WB never shows a stored manual Kelvin value as if it were the current
-white balance. **相机 EV** is distinct from the App filter's exposure adjustment.
-The overlay is SwiftUI only; it is not burned into previews or exported JPEGs.
+## 连接相机并拍摄
 
-Native tests cover units, sentinels, signed values, missing/stale data and white
-balance semantics, alongside the existing photo-transfer/filter regressions.
-The cloud workflow also renders the shared panel at portrait and landscape
-phone widths for visual inspection. The 1.7 photo reception workflow has been
-reported working on the user's ZV-E10; the new parameter readouts still require
-on-device comparison against the camera screen.
+1. 将 ZV-E10 切换到照片模式，选择普通 JPEG／默认照片风格；内置 LUT 按普通 JPEG 输入设计，建议关闭图片配置文件。
+2. 使用支持数据传输的线材连接手机与相机。初代 ZV-E10 的相机端是 **Multi / Micro USB**，iPhone 16 Pro 端是 USB-C，请按接口选择线材或转接方案。
+3. 在相机上选择 **电脑遥控（PC Remote）**。根据菜单可用项，设置保存至 **电脑+拍摄装置（PC+Camera）**、电脑保存图像尺寸为 **原始（Original）**；如使用 RAW+JPEG，传至电脑的格式选择 **仅 JPEG**。
+4. 打开 App，选择 USB，点击 **连接相机**。默认连接后进入全屏监看，点击滤镜缩略图即可切换效果。
+5. 在 **⚙️** 中确认自动接收原图及自动保存到系统相册已开启。点 App 快门，或按相机快门后等待接收和处理。
+6. 完成后查看系统相册或最近成片。原片与导出文件也保留在 **文件 → 我的 iPhone → ZV-E10 Monitor → ZVE10Photos**。
 
-## Original-photo reception compatibility (1.7)
+如果原图准备失败，先在相机中核对上述设置，再点 **重新检查**。初代 ZV-E10 在手动设置正确后，也可使用 **按相机现有设置校验试拍**。接收到的 JPEG 仍会校验像素尺寸，2M 传输图不会作为原尺寸成片导出。详见 [接收兼容性说明](doc/DEVELOPMENT-NOTES.md#original-photo-reception-compatibility-17)。
 
-Preparation now sets **PC+Camera first**, refreshes dependent properties after
-writing, and polls actual readback with bounded retries instead of treating the
-absence of a `DevicePropChanged` event as failure. The negotiated Sony protocol
-version is retained, legacy enabled/GetSet flags are interpreted by version,
-and property enumeration accepts both single-list and dual-list responses.
-JPEG-only shooting does not require an active RAW+JPEG transfer setting.
+手机水平仪测量的是手机姿态；手机与相机固定并对齐后，才适合辅助判断相机水平。若界面没有旋转，先关闭手机系统方向锁定，并核对 **⚙️ → 跟随手机 / 保持横屏**。
 
-Missing or refused parameters produce a property-specific diagnostic, including
-reported values and camera response errors. The settings sheet has a selectable,
-shareable **原图接收诊断** section. For the original ZV-E10 only, users who have
-already set PC+Camera / Original / JPEG in the camera can enable
-**按相机现有设置校验试拍**. This permits a trial without claiming that unknown
-settings were verified. SD-card retention follows the camera's current settings.
+## 滤镜与第三方来源
 
-Every ZV-E10 camera capture carries an independent JPEG-size requirement frozen
-at capture time. If image-size/aspect properties are known, the exact expected
-size is used; otherwise the published ZV-E10 original-JPEG dimensions are used.
-A 2M transfer is rejected before filtered export or Photos saving even if its
-PTP object metadata agrees with its JPEG dimensions. Received bytes are retained
-for inspection. JPEGs imported manually are not subject to the camera size gate.
+内置 LUT 适用于已经显影的普通 sRGB JPEG，不是 S-Log2 / S-Log3 转换 LUT。
 
-Protocol behavior was checked against [libgphoto2's Sony handling](https://github.com/gphoto/libgphoto2/blob/31df1c9cb1e3b286c1c4ed2d4c6b765960b93d42/camlibs/ptp2/ptp-pack.c),
-[PC transfer values](https://github.com/gphoto/libgphoto2/blob/31df1c9cb1e3b286c1c4ed2d4c6b765960b93d42/camlibs/ptp2/config.c),
-and the [official ZV-E10 JPEG size table](https://helpguide.sony.net/ilc/2070/v1/en/contents/TP0001552911.html).
-Native mock-transport tests cover destination dependencies, delayed readback with
-no events, legacy flags, disabled RAW+JPEG, missing size parameters and rejected
-writes. End-to-end image tests reject 1920×1080 while preserving received bytes
-and still export a 6000×4000 source. Real ZV-E10 USB behavior needs device testing.
+- **8 个创意 LUT**：来自 [Lightframes](https://www.lightframes.si/free-presets-luts)，按其原始 **CC0-1.0** 声明分发，包含暖肤人像、日落暖阳、玫瑰胶片、海岸清透、森系柔绿、都市夜景、银雨冷调和墨影黑白。
+- **8 个富士风格近似预设**：基于 [sadziu/Fuji-Recipe-Converter](https://github.com/sadziu/Fuji-Recipe-Converter) 的 **MIT** 色彩引擎及参数，针对普通 JPEG 生成。包括经典正片、经典负片、怀旧负片、柔和人像、标准负片、鲜艳风景、电影柔调和质感黑白。
 
-## Fuji-style JPEG approximations (1.6)
+富士风格预设是独立风格近似，未经 ZV-E10 与富士相机配对实拍标定。来源提交、逐文件 SHA-256 和许可证记录在 [Catalog.json](Resources/PhotoLooks.bundle/Catalog.json)；生成过程见 [Tools/README.md](Tools/README.md)。
 
-Eight additional 33-point LUTs are generated from the **MIT-licensed** independent
-colour engine and hand-tuned simulation parameters in
-[sadziu/Fuji-Recipe-Converter](https://github.com/sadziu/Fuji-Recipe-Converter),
-pinned to `a6691ea0e880ddd5fd19d7ca2d48a502fb0e7e07`. This source is intended for
-normal display-referred sRGB / Rec.709 input. Its approximations are not measured
-Fujifilm camera profiles. See [reproduction instructions and JPEG adaptations](Tools/README.md).
+## 当前边界
 
-| App title | Inspiration | Suggested scene |
-| --- | --- | --- |
-| 经典正片 | Classic Chrome | Muted documentary / street colour |
-| 经典负片 | Classic Neg. | Deeper shadows and cooler greens |
-| 怀旧负片 | Nostalgic Neg. | Warm highlights and nostalgic portraits |
-| 柔和人像 | ASTIA | Gentle contrast and natural-light portraits |
-| 标准负片 | PRO Neg. Std | Lower contrast, subdued portrait colour |
-| 鲜艳风景 | Velvia | Vivid blue/green landscapes |
-| 电影柔调 | ETERNA | Soft highlights, subdued cinema colour |
-| 质感黑白 | ACROS | Monochrome tone, without added grain |
+- 首版处理 JPEG；暂未实现 RAW 显影、视频滤镜录制及触屏指定对焦点。
+- 滤镜成片在手机端生成，不会把自定义滤镜写入相机 SD 卡中的照片。SD 卡原片是否保留由相机设置决定。
+- 成片页目前主要查看最近一张；文件目录保留历史文件，完整的 App 成片库和持久化任务队列尚未实现。
+- 原图传输和处理期间可能暂停预览刷新；实际帧率和延迟取决于设备、连接及处理负载。
 
-Use the ZV-E10's normal/default JPEG style and picture profile off. White balance
-is retained from the input; no absolute WB or WB shift is baked into these looks.
-The strongest colour/contrast looks are attenuated for already-developed JPEGs.
-These adaptations are aesthetic starting points, without ZV-E10/Fujifilm paired
-calibration. The same frozen LUT bytes and App strength/exposure settings render
-preview and full-resolution export; automatic receive/save remains available.
+## 从源码构建
 
-The bundle now contains **16 LUTs / 23 selectable presets**. Catalog checks enforce
-the correct MIT or CC0 source per entry, and exports record the actual source,
-license, commit and approximation status. GitHub Actions checks reproducibility,
-72 reference colours against Core Image, every preset's preview/export colours
-for sRGB and Adobe RGB, frozen capture data, and 6000×4000 JPEG output using the
-new portrait look. The exact MIT notice ships inside the App.
+```sh
+git clone https://github.com/Cullisim/zve10-monitor-ios.git
+cd zve10-monitor-ios
+git checkout v1.9
+open "CrCmd DPCC.xcodeproj"
+```
 
-## Bundled JPEG looks (1.5)
+在 Xcode 中选择 **ZVE10Monitor** scheme，设置自己的签名团队和 Bundle ID，再连接 iPhone 运行。已验证构建环境为 **Xcode 26.3 / macOS 15**；本地 iOS 构建需要 Mac。
 
-The eight unmodified LUTs are from [Lightframes](https://www.lightframes.si/free-presets-luts), explicitly released under **CC0-1.0** in the [upstream pack notice](https://github.com/joancomadran/lightframes/blob/7667dfcc1609934e743259f84295b47de99497f1/public/downloads/free-presets-pack/README.txt). Source commit, SHA-256 hashes, and license notices ship in `Resources/PhotoLooks.bundle`. Each file is checked against the catalog before loading; missing/corrupt looks are unavailable and produce an error rather than silently applying another LUT.
+只有 Windows 时，可使用 [GitHub Actions](https://github.com/Cullisim/zve10-monitor-ios/actions)：`Build iOS monitor` 会在应用源码变更或手动运行时执行测试并生成未签名 IPA，下载后自行签名安装。Actions 临时产物与 Releases 长期下载入口分开提供。
 
-| App title | Original LUT | Suggested scene |
-| --- | --- | --- |
-| 暖肤人像 | Ember Portrait | Warm skin, rich reds |
-| 日落暖阳 | Golden Hour Glow | Sunset, backlit portraits |
-| 玫瑰胶片 | Rose Fade | Soft pink, faded portraits |
-| 海岸清透 | Coastal Mist | Cool blue landscapes |
-| 森系柔绿 | Sage Garden | Muted greens, woodland |
-| 都市夜景 | Midnight City | Teal shadows, warm city lights |
-| 银雨冷调 | Silver Rain | Cool, low-saturation rainy scenes |
-| 墨影黑白 | Ink Stone | High-contrast monochrome street scenes |
+发布包来自已通过测试的应用提交，发布标签额外包含说明与发布工具；二者的应用源码、工程配置及资源一致。对应提交和构建链接见 [v1.9 构建记录](releases/v1.9/BUILD-INFO.json)。
 
-These are creative **display-referred sRGB** looks selected for the ZV-E10 normal-JPEG workflow, not Sony official LUTs, camera calibration, or S-Log2/S-Log3 input conversions. Start with the camera's normal/default photo style and picture profile off; use a fixed white balance for comparisons. The same captured LUT bytes, intensity, exposure, and sRGB output are used for live preview and export. Differences between the actual camera live-view stream and its JPEG still require device testing.
+## 验证与开发资料
 
-Native tests cover all 15 presets with both sRGB and Adobe RGB inputs, distinguish the bundled thumbnail transforms, reject resource tampering, preserve the capture LUT bytes, and export a 6000×4000 JPEG with the bundled portrait LUT. The compiled app is also checked for all eight LUT files and license notices. `Design/photographer-icon-source.png` is the generated source; the AppIcon asset is an opaque 1024×1024 PNG.
+[v1.9 构建](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/46264979666) 已通过原图接收回归、全部 23 个预设的预览／导出比较、6000×4000 JPEG 导出、EXIF 方向与原文件保留、参数解析、方向与水平仪计算测试，以及 iPhone Release 编译。另生成 8 张参数和水平仪预览供布局检查。
 
-## Upstream README
+- [详细测试记录](releases/v1.9/BUILD-CHECKS.txt)
+- [Windows 安装与真机测试](WINDOWS-TESTING.md)
+- [版本实现与历史开发说明](doc/DEVELOPMENT-NOTES.md)
+- [LUT 可复现生成流程](Tools/README.md)
+- [v1.9 发布说明](releases/v1.9/RELEASE-NOTES.md)
 
-# CrCmd.DPCC.ios
+反馈时请附相机型号、手机型号、系统与 App 版本、连接方式及复现步骤。原图接收问题可附设置页中的 **原图接收诊断**，提交前自行检查日志与照片是否包含个人信息。
 
-A test tool for Sony cameras that lets you control your camera via USB.  
-This is a test tool for Sony cameras that allows you to connect a camera to your smartphone via USB and control it.
+## 致谢与许可证
 
-<img src="doc/IMG_1160s.PNG" height="540">.  
-<a href=https://youtube.com/shorts/OTB9BZ0vInU>Link to play the demo video.</a>
+感谢 **SohtaMei / sohtamei** 提供 [CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios) 的相机通信和控制基础，感谢 Lightframes 与 Sadziu 及贡献者提供滤镜资源和色彩引擎。
 
-## About This Tool
-
-CrCommand (Camera Remote Command) is Sony's PTP protocol for alpha cameras.  
-This app can be used as both a development tool and a sample implementation for apps built with CrCommand.
-
-The source code for this app is available on GitHub. Please use it as a reference and try developing your own iOS/android camera app.
-
-## Disclaimer
-
-**Using this app to control a Sony camera may void the manufacturer's warranty.**
-
-This app must not be used for critical applications such as life-support systems or for military purposes.  
-These restrictions are based on the terms and conditions of Sony's library license agreement.  
-SohtaMei and Sony shall not be liable for any damage, including camera malfunction or failure, caused by the use of this app.
-
-- Sony license agreement: [https://support.d-imaging.sony.co.jp/app/cameraremotecommand/licenseagreement/index.html](https://support.d-imaging.sony.co.jp/app/cameraremotecommand/licenseagreement/index.html)
-
-## System Requirements / Compatibility
-
-- Host device: iPhone, iPad, Mac (Apple silicon / M series)
-- This app supports CrCmd PTP-V3.
-- Compatible cameras:
-  - ILCE-1M2, ILCE-1, ILCE-9M3, ILCE-9M2
-  - ILCE-7RM5, ILCE-7RM4A, ILCE-7RM4
-  - ILCE-7M5, ILCE-7M4, ILCE-7SM3
-  - ILCE-7CM2, ILCE-7CR, ILCE-7C
-  - ILCE-6700, ILX-LR1
-  - ILME-FX3(A), ILME-FX2, ILME-FX30
-  - ZV-E1, ZV-E10M2, ZV-E10, ZV-1M2, ZV-1F, ZV-1(A)
-  - DSC-RX1RM3, DSC-RX0M2, DSC-RX100M7(A)
-- Not all cameras have been fully tested. Some models or features may not work as expected.
-- Camera connections via WLAN or Bluetooth are not supported.
-
-## download
-
-app store [https://apps.apple.com/us/app/crcmd-dpcc/id6761293168](https://apps.apple.com/us/app/crcmd-dpcc/id6761293168)
-
-## Setup
-
-1. On the camera, set `[MENU] - [Setup] - [USB] - [USB Power Supply]` to `OFF`.
-2. Set `[MENU] - [Setup] - [USB] - [USB Connection Mode]` to `Sel. When Connect` or `Remote Shooting`.
-
-   <img src="doc/image157.png" height="250">
-
-3. Connect your smartphone to the camera using a USB or Lightning cable.  
-   If your smartphone uses a Lightning connector, a **Lightning to USB Camera Adapter** is required.
-
-   <img src="doc/CrCmd.DPCC.jpg" height="200">
-
-4. Select `PC Remote` mode on the camera.
-
-   <img src="doc/image150.png" height="250">
-
-## Privacy Policy
-
-- This app does not collect users' personal information.
-
-## Contact
-
-- X: [https://x.com/sohta02](https://x.com/sohta02)
+应用源码沿用上游 [Apache-2.0](LICENSE) 许可证，保留原有版权与来源声明；第三方资源分别遵循自身的 CC0-1.0、MIT 许可证。参见 [NOTICE](NOTICE)、[第三方来源与许可证](THIRD-PARTY-NOTICES.md) 及 [上游原始说明](UPSTREAM-README.md)。
