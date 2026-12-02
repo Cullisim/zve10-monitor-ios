@@ -49,27 +49,34 @@ nonisolated struct AutoToneProfile: Codable, Equatable, Sendable {
     /// Black/white adjustments affect the toe/shoulder without percentile clipping.
     func tone(_ value: Double) -> Double {
         let p = safe
-        let xs = [0.0, 0.125, 0.25, 0.5, 0.75, 0.875, 1.0]
-        let ys = [0.0, 0.125 - p.blacks + p.shadows * 0.35,
+        let xs: [Double] = [0.0, 0.125, 0.25, 0.5, 0.75, 0.875, 1.0]
+        let ys: [Double] = [0.0, 0.125 - p.blacks + p.shadows * 0.35,
                   0.25 - p.blacks * 0.4 + p.shadows, 0.5,
                   0.75 + p.whites * 0.4 - p.highlights,
                   0.875 + p.whites - p.highlights * 0.35, 1.0]
         let x = Self.bounded(value, 0, 1)
         var slopes = [Double](repeating: 0, count: xs.count)
-        let secants = (0..<xs.count - 1).map { (ys[$0 + 1] - ys[$0]) / (xs[$0 + 1] - xs[$0]) }
+        var secants = [Double]()
+        for i in 0..<(xs.count - 1) {
+            let difference = ys[i + 1] - ys[i]
+            let interval = xs[i + 1] - xs[i]
+            secants.append(difference / interval)
+        }
         slopes[0] = secants[0]; slopes[xs.count - 1] = secants[secants.count - 1]
-        for i in 1..<xs.count - 1 {
+        for i in 1..<(xs.count - 1) {
             let h0 = xs[i] - xs[i - 1], h1 = xs[i + 1] - xs[i]
             let a = secants[i - 1], b = secants[i]
             if a > 0, b > 0 {
                 slopes[i] = 3 * (h0 + h1) / ((2 * h1 + h0) / a + (h1 + 2 * h0) / b)
             }
         }
-        let i = min(xs.count - 2, (0..<xs.count - 1).first { x <= xs[$0 + 1] } ?? xs.count - 2)
+        var i = 0
+        while i < xs.count - 2 && x > xs[i + 1] { i += 1 }
         let h = xs[i + 1] - xs[i], t = (x - xs[i]) / h
         let t2 = t * t, t3 = t2 * t
-        let y = (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * h * slopes[i]
-              + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * h * slopes[i + 1]
+        let h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t
+        let h01 = -2 * t3 + 3 * t2, h11 = t3 - t2
+        let y = h00 * ys[i] + h10 * h * slopes[i] + h01 * ys[i + 1] + h11 * h * slopes[i + 1]
         return Self.bounded(y, 0, 1)
     }
 
