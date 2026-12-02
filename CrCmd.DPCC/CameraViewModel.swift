@@ -21,6 +21,20 @@ final class CameraViewModel: ObservableObject {
     @Published var isPreviewCurrent = false
     @Published var isWaitingForPhoto = false
     @Published var isConnecting = false
+    @Published var autoToneEnabled = false {
+        didSet {
+            UserDefaults.standard.set(autoToneEnabled, forKey: "autoToneEnabled")
+            autoTonePreferencesDidChange(resetAnalysis: true)
+        }
+    }
+    @Published var autoToneStrength: Double = 0.7 {
+        didSet {
+            UserDefaults.standard.set(autoToneStrength, forKey: "autoToneStrength")
+            autoTonePreferencesDidChange(resetAnalysis: false)
+        }
+    }
+    @Published var autoToneError: String?
+    @Published var autoToneAnalysisMS: Double?
     @Published var photoSaveTracker = PhotoSaveTracker()
     @Published var libraryPermissionDenied = false
     @Published var filterSettings = FilterSettings() {
@@ -90,10 +104,15 @@ final class CameraViewModel: ObservableObject {
     var lastThumbnailsAt = Date.distantPast
     var recentPhotoIDs: [String] = []
     var lastPreviewError: String?
+    var autoToneTracker = AutoToneTracker()
     private var lvTimer: Timer?
     private var isLiveviewBusy = false
 
     init() {
+        autoToneEnabled = UserDefaults.standard.bool(forKey: "autoToneEnabled")
+        if UserDefaults.standard.object(forKey: "autoToneStrength") != nil {
+            autoToneStrength = AutoToneProfile.bounded(UserDefaults.standard.double(forKey: "autoToneStrength"), 0, 1)
+        }
         if let data = UserDefaults.standard.data(forKey: "monitorFilterSettings"),
            let settings = try? JSONDecoder().decode(FilterSettings.self, from: data) { filterSettings = settings }
         if UserDefaults.standard.object(forKey: "automaticallyReceivePhotos") != nil {

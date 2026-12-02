@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Visual QA of the actual shared overlay at phone portrait/landscape widths.
 /// This executable does not create a camera session or touch a photo library.
 @main struct CameraTelemetryRender {
-    @MainActor static func main() throws {
+    @MainActor static func main() async throws {
         func property(_ code: UInt16, _ current: Int64, type: UInt16 = 4) -> SonyPropertyRecord {
             SonyPropertyRecord(code: code, type: type, getSet: 0, enabled: 2, current: current, form: 0, choices: [])
         }
@@ -81,5 +81,6 @@ import UniformTypeIdentifiers
         CGImageDestinationAddImage(destination, image, nil)
         guard CGImageDestinationFinalize(destination) else { throw PhotoPipelineError.message("Could not save combined monitor controls") }
         print("Rendered phone level: combined landscape", image.width, image.height)
+        try await AutoToneVisualQA.run()
     }
 }

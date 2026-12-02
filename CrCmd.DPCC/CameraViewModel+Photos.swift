@@ -18,7 +18,25 @@ extension CameraViewModel {
     }
     var currentRecipe: FilterRecipe {
         FilterRecipe(settings: filterSettings,
-                     lut: filterSettings.preset == .custom ? importedLUT : bundledLUTs[filterSettings.preset])
+                     lut: filterSettings.preset == .custom ? importedLUT : bundledLUTs[filterSettings.preset],
+                     autoTone: autoToneEnabled ? autoToneTracker.profile?.scaled(by: autoToneStrength) : nil)
+    }
+    var autoToneSummary: String {
+        if let profile = displayedLook?.recipe.autoTone, autoToneEnabled { return profile.summary }
+        return autoToneEnabled ? "等待当前画面分析" : "开启后自动优化曝光与影调"
+    }
+    var autoToneStatus: String {
+        if let autoToneError { return "分析暂缓：" + autoToneError + (autoToneTracker.profile == nil ? "；可关闭自动后拍摄" : "；沿用上次参数") }
+        if autoToneEnabled && (isCapturingPhoto || isWaitingForPhoto || isReceivingPhoto || isProcessingPhoto) { return "拍摄参数已锁定" }
+        guard autoToneEnabled, let milliseconds = autoToneAnalysisMS else { return "普通 JPEG · 白平衡保持相机设置" }
+        return String(format: "自动更新中 · 最近分析 %.0f ms", milliseconds)
+    }
+    func autoTonePreferencesDidChange(resetAnalysis: Bool) {
+        if resetAnalysis { autoToneTracker.reset(); autoToneAnalysisMS = nil; autoToneError = nil }
+        previewRevision += 1
+        isPreviewCurrent = false
+        lastThumbnailsAt = .distantPast
+        renderCurrentPreview()
     }
     func isFilterAvailable(_ preset: FilterPreset) -> Bool {
         if preset == .custom { return importedLUT != nil }
@@ -48,6 +66,9 @@ extension CameraViewModel {
         previewImage = nil
         filterThumbnails = [:]
         lastThumbnailsAt = .distantPast
+        autoToneTracker.reset()
+        autoToneAnalysisMS = nil
+        autoToneError = nil
     }
 
     func snapshotDisplayedLook() -> CaptureLook {
@@ -59,7 +80,7 @@ extension CameraViewModel {
     func renderCurrentPreview() {
         guard !jpegData.isEmpty, !isRenderingPreview, !isProcessingPhoto, isFilterAvailable(filterSettings.preset) else { return }
         let revision = previewRevision, data = jpegData, connection = connectionID
-        let recipe = currentRecipe
+        let capturedRecipe = currentRecipe, enabled = autoToneEnabled, strength = autoToneStrength
         isRenderingPreview = true
         Task {
             defer {
@@ -67,11 +88,31 @@ extension CameraViewModel {
                 if previewRevision != revision { renderCurrentPreview() }
             }
             do {
-                let frame = try await imageProcessor.renderPreview(data, settings: recipe.settings, lut: recipe.lut)
+                var recipe = capturedRecipe
+                var analysis: AutoToneAnalysis?
+                let now = ProcessInfo.processInfo.systemUptime
+                if enabled, !isPhotoBusy, !isWaitingForPhoto, pendingCaptureLook == nil,
+                   UIApplication.shared.applicationState == .active, autoToneTracker.shouldAnalyze(at: now) {
+                    autoToneTracker.beginAttempt(at: now)
+                    do {
+                        let result = try await imageProcessor.analyzeAutoTone(data)
+                        guard previewRevision == revision, connectionID == connection else { return }
+                        autoToneTracker.accept(result.profile)
+                        analysis = result
+                        autoToneError = nil
+                        recipe = FilterRecipe(settings: capturedRecipe.settings, lut: capturedRecipe.lut,
+                                              autoTone: autoToneTracker.profile?.scaled(by: strength))
+                    } catch {
+                        guard previewRevision == revision, connectionID == connection else { return }
+                        autoToneError = error.localizedDescription
+                    }
+                }
+                let frame = try await imageProcessor.renderPreview(data, settings: recipe.settings, lut: recipe.lut, autoTone: recipe.autoTone)
                 guard previewRevision == revision, connectionID == connection else { return }
                 displayedLook = CaptureLook(recipe: recipe, referenceFrame: frame)
                 previewImage = UIImage(cgImage: frame.image)
-                isPreviewCurrent = true
+                isPreviewCurrent = !enabled || recipe.autoTone != nil
+                if let analysis { autoToneAnalysisMS = analysis.milliseconds }
                 lastPreviewError = nil
                 refreshFilterThumbnails()
             } catch {
@@ -89,13 +130,13 @@ extension CameraViewModel {
               Date().timeIntervalSince(lastThumbnailsAt) >= 0.8 else { return }
         isRenderingThumbnails = true
         lastThumbnailsAt = Date()
-        let data = jpegData, recipe = currentRecipe, revision = previewRevision, connection = connectionID
+        let data = jpegData, recipe = displayedLook?.recipe ?? currentRecipe, revision = previewRevision, connection = connectionID
         let customLUT = importedLUT, library = bundledLUTs
         Task {
             defer { isRenderingThumbnails = false }
             do {
                 let images = try await imageProcessor.filterThumbnails(data, settings: recipe.settings, lut: customLUT,
-                                                                       bundledLUTs: library)
+                                                                       bundledLUTs: library, autoTone: recipe.autoTone)
                 guard revision == previewRevision, connectionID == connection else { return }
                 filterThumbnails = images.mapValues { UIImage(cgImage: $0.image) }
             } catch { outputLog("滤镜缩略图：\(error.localizedDescription)") }
@@ -242,12 +283,14 @@ extension CameraViewModel {
     func reprocessLatestPhoto() {
         guard !isPhotoBusy, let photo = latestPhoto else { return }
         let look = CaptureLook(recipe: currentRecipe)
+        let useAuto = autoToneEnabled, strength = autoToneStrength
         isReadingImport = true
         Task {
             defer { isReadingImport = false }
             do {
                 let (data, _) = try await imageProcessor.readImportFile(photo.originalURL, limit: 128 * 1024 * 1024)
-                processOriginal(data, filename: photo.originalURL.lastPathComponent, look: look, existingOriginal: photo.originalURL)
+                let finalLook = try await lookForImportedJPEG(data, look: look, useAuto: useAuto, strength: strength)
+                processOriginal(data, filename: photo.originalURL.lastPathComponent, look: finalLook, existingOriginal: photo.originalURL)
             } catch { photoError = error.localizedDescription }
         }
     }
@@ -255,6 +298,7 @@ extension CameraViewModel {
     func importFile(_ url: URL, isLUT: Bool) {
         guard !isPhotoBusy else { return }
         let importLook = CaptureLook(recipe: currentRecipe)
+        let useAuto = autoToneEnabled, strength = autoToneStrength
         isReadingImport = true
         Task {
             let accessed = url.startAccessingSecurityScopedResource()
@@ -270,9 +314,19 @@ extension CameraViewModel {
                     filterSettings.preset = .custom
                     lastThumbnailsAt = .distantPast
                     photoStatus = "已载入 LUT：\(importedLUT?.title ?? filename)"
-                } else { processOriginal(bytes, filename: filename, look: importLook) }
+                } else {
+                    let look = try await lookForImportedJPEG(bytes, look: importLook, useAuto: useAuto, strength: strength)
+                    processOriginal(bytes, filename: filename, look: look)
+                }
             } catch { photoError = error.localizedDescription }
         }
+    }
+
+    private func lookForImportedJPEG(_ data: Data, look: CaptureLook, useAuto: Bool, strength: Double) async throws -> CaptureLook {
+        guard useAuto else { return look }
+        let analysis = try await imageProcessor.analyzeAutoTone(data)
+        return CaptureLook(recipe: FilterRecipe(settings: look.recipe.settings, lut: look.recipe.lut,
+                                                autoTone: analysis.profile.scaled(by: strength)))
     }
 
     func refreshSavePermission() {

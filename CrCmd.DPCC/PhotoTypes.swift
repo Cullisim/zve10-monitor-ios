@@ -118,6 +118,13 @@ nonisolated struct FilterSettings: Codable, Equatable, Sendable {
 nonisolated struct FilterRecipe: Sendable {
     let settings: FilterSettings
     let lut: CubeLUT?
+    let autoTone: AutoToneProfile?
+
+    init(settings: FilterSettings, lut: CubeLUT?, autoTone: AutoToneProfile? = nil) {
+        self.settings = settings
+        self.lut = lut
+        self.autoTone = autoTone
+    }
 }
 
 nonisolated struct CaptureLook: Sendable {
@@ -313,4 +320,5 @@ nonisolated struct ProcessedPhoto: Sendable {
     let filterTitle: String
     let referencePreviewURL: URL?
     let settings: FilterSettings
+    let autoTone: AutoToneProfile?
 }

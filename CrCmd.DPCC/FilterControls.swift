@@ -15,7 +15,8 @@ struct FilterControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("滤镜与原图").font(.headline)
-            if showsPresetSelection { LiveFilterPicker(viewModel: viewModel, showsStrength: false) }
+            AutoToneControls(viewModel: viewModel)
+            if showsPresetSelection { LiveFilterPicker(viewModel: viewModel, showsStrength: false, showsAutoTone: false) }
             if let lut = viewModel.importedLUT, viewModel.filterSettings.preset == .custom {
                 Text(lut.title).font(.caption).foregroundStyle(.secondary)
             }
@@ -45,7 +46,7 @@ struct FilterControls: View {
                     Label("导入 JPEG", systemImage: "photo.badge.plus")
                 }
                 Spacer()
-                Button("重置") { viewModel.filterSettings = FilterSettings() }
+                Button("重置滤镜") { viewModel.filterSettings = FilterSettings() }
             }
             .font(.subheadline)
             .disabled(viewModel.isPhotoBusy)
@@ -186,6 +187,9 @@ struct PhotoReview: View {
                     }
                     if let photo = viewModel.latestPhoto {
                         Text("\(photo.width) × \(photo.height) · \(photo.filterTitle)").font(.headline)
+                        if let auto = photo.autoTone {
+                            Text("拍摄 / 处理时的自动参数：" + auto.summary).font(.caption).foregroundStyle(.secondary)
+                        }
                         Label(viewModel.isLatestPhotoSaved ? "已自动保存到相册" : viewModel.isSavingLatestPhoto ? "正在保存到相册…" : "已保存在文件中",
                               systemImage: viewModel.isLatestPhotoSaved ? "checkmark.circle.fill" : "folder")
                             .font(.subheadline)
@@ -203,7 +207,7 @@ struct PhotoReview: View {
                             Button("分享原文件") { share = PhotoShareItem(url: photo.originalURL) }
                         }.buttonStyle(.bordered)
                         DisclosureGroup("重新处理原片") {
-                            Button("按当前滤镜另存一张") { viewModel.reprocessLatestPhoto() }
+                            Button("按当前滤镜与自动设置另存一张") { viewModel.reprocessLatestPhoto() }
                                 .disabled(viewModel.isPhotoBusy)
                                 .padding(.top, 8)
                         }

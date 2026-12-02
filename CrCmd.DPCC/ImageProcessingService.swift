@@ -7,7 +7,14 @@ import UniformTypeIdentifiers
 nonisolated enum FilterEngine {
     static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
-    static func apply(_ settings: FilterSettings, lut: CubeLUT?, to source: CIImage) throws -> CIImage {
+    static func apply(_ settings: FilterSettings, lut: CubeLUT?, to input: CIImage,
+                      autoTone: AutoToneProfile? = nil, autoCube: Data? = nil) throws -> CIImage {
+        let source: CIImage
+        if let autoTone, !autoTone.isIdentity {
+            source = try run("CIColorCubeWithColorSpace", input,
+                             ["inputCubeDimension": 33, "inputCubeData": autoCube ?? autoTone.cubeData(),
+                              "inputColorSpace": colorSpace])
+        } else { source = input }
         var image = source
         if settings.preset != .original, settings.intensity > 0 {
             let processed: CIImage
@@ -68,16 +75,48 @@ actor ImageProcessingService {
                                              .workingColorSpace: FilterEngine.colorSpace,
                                              .outputColorSpace: FilterEngine.colorSpace])
     private let documents: URL
+    private var cachedAutoProfile: AutoToneProfile?
+    private var cachedAutoCube: Data?
 
     init(documents: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]) {
         self.documents = documents
     }
 
-    func renderPreview(_ data: Data, settings: FilterSettings, lut: CubeLUT?) throws -> PreviewFrame {
+    private func autoCube(for profile: AutoToneProfile?) -> Data? {
+        guard let profile, !profile.isIdentity else { return nil }
+        if profile != cachedAutoProfile { cachedAutoCube = profile.cubeData(); cachedAutoProfile = profile }
+        return cachedAutoCube
+    }
+
+    func analyzeAutoTone(_ data: Data) throws -> AutoToneAnalysis {
+        let began = ProcessInfo.processInfo.systemUptime
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 320,
+                kCGImageSourceShouldCacheImmediately: false
+              ] as CFDictionary) else { throw PhotoPipelineError.message("无法分析当前 JPEG 画面") }
+        let width = thumbnail.width, height = thumbnail.height
+        guard width > 0, height > 0, width <= 320, height <= 320 else {
+            throw PhotoPipelineError.message("自动优化分析尺寸无效")
+        }
+        let image = CIImage(cgImage: thumbnail)
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        pixels.withUnsafeMutableBytes { buffer in
+            context.render(image, toBitmap: buffer.baseAddress!, rowBytes: width * 4, bounds: image.extent,
+                           format: .RGBA8, colorSpace: FilterEngine.colorSpace)
+        }
+        let profile = try AutoToneEstimator.estimate(rgba: pixels, width: width, height: height)
+        return AutoToneAnalysis(profile: profile, width: width, height: height,
+                                milliseconds: (ProcessInfo.processInfo.systemUptime - began) * 1000)
+    }
+
+    func renderPreview(_ data: Data, settings: FilterSettings, lut: CubeLUT?, autoTone: AutoToneProfile? = nil) throws -> PreviewFrame {
         guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
             throw PhotoPipelineError.message("无法读取预览画面")
         }
-        let image = try FilterEngine.apply(settings, lut: lut, to: source)
+        let image = try FilterEngine.apply(settings, lut: lut, to: source, autoTone: autoTone, autoCube: autoCube(for: autoTone))
         guard let cgImage = context.createCGImage(image, from: image.extent, format: .RGBA8,
                                                 colorSpace: FilterEngine.colorSpace) else {
             throw PhotoPipelineError.message("无法生成滤镜预览")
@@ -86,7 +125,7 @@ actor ImageProcessingService {
     }
 
     func filterThumbnails(_ data: Data, settings: FilterSettings, lut: CubeLUT?,
-                          bundledLUTs: [FilterPreset: CubeLUT] = [:]) throws -> [FilterPreset: PreviewFrame] {
+                          bundledLUTs: [FilterPreset: CubeLUT] = [:], autoTone: AutoToneProfile? = nil) throws -> [FilterPreset: PreviewFrame] {
         guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]) else { return [:] }
         let scale = min(1, 160 / max(source.extent.width, source.extent.height))
         let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
@@ -96,7 +135,7 @@ actor ImageProcessingService {
             if preset.usesLUT, cube == nil { continue }
             var sample = settings
             sample.preset = preset
-            let filtered = try FilterEngine.apply(sample, lut: cube, to: small)
+            let filtered = try FilterEngine.apply(sample, lut: cube, to: small, autoTone: autoTone, autoCube: autoCube(for: autoTone))
             if let image = context.createCGImage(filtered, from: filtered.extent.integral,
                                                format: .RGBA8, colorSpace: FilterEngine.colorSpace) {
                 results[preset] = PreviewFrame(image: image)
@@ -184,7 +223,8 @@ actor ImageProcessingService {
         guard let image = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
             throw PhotoPipelineError.message("无法解码原尺寸 JPEG，原文件已保留")
         }
-        let filtered = try FilterEngine.apply(settings, lut: lut, to: image)
+        let filtered = try FilterEngine.apply(settings, lut: lut, to: image,
+                                             autoTone: look.recipe.autoTone, autoCube: autoCube(for: look.recipe.autoTone))
         guard let output = context.createCGImage(filtered, from: filtered.extent.integral, format: .RGBA8,
                                                 colorSpace: FilterEngine.colorSpace) else {
             throw PhotoPipelineError.message("无法渲染原尺寸照片，原文件已保留")
@@ -220,6 +260,11 @@ actor ImageProcessingService {
                                      "exposure": settings.exposure, "width": output.width, "height": output.height,
                                      "sourceFilename": filename]
         recipe["outputColorSpace"] = "sRGB"
+        if let auto = look.recipe.autoTone {
+            recipe["autoTone"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(auto))
+            recipe["autoToneAlgorithmVersion"] = AutoToneProfile.algorithmVersion
+            recipe["autoToneSource"] = look.referenceFrame == nil ? "original-jpeg-analysis" : "locked-displayed-preview"
+        }
         if let requirement = look.resolutionRequirement { recipe["validatedCameraPixelSizes"] = requirement.sizes }
         if let date = look.capturedAt { recipe["appCaptureTime"] = ISO8601DateFormatter().string(from: date) }
         if let referenceURL { recipe["referencePreview"] = referenceURL.lastPathComponent }
@@ -243,8 +288,9 @@ actor ImageProcessingService {
         try JSONSerialization.data(withJSONObject: recipe, options: [.prettyPrinted, .sortedKeys]).write(to: recipeURL, options: .atomic)
         return ProcessedPhoto(originalURL: originalURL, filteredURL: exportURL,
                               width: output.width, height: output.height,
-                              filterTitle: settings.preset == .custom ? (lut?.title ?? "LUT") : settings.preset.title,
-                              referencePreviewURL: referenceURL, settings: settings)
+                              filterTitle: (settings.preset == .custom ? (lut?.title ?? "LUT") : settings.preset.title)
+                                  + (look.recipe.autoTone == nil ? "" : " · 自动"),
+                              referencePreviewURL: referenceURL, settings: settings, autoTone: look.recipe.autoTone)
     }
 
     func thumbnail(_ url: URL) -> PreviewFrame? {

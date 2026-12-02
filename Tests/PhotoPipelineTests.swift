@@ -227,11 +227,13 @@ struct PhotoPipelineTests {
         print("PASS: Core Image matches all 72 source-engine reference colours; ACROS stays monochrome")
     }
 
-    static func testPreviewConsistency(_ processor: ImageProcessingService, library: [FilterPreset: CubeLUT]) async throws {
+    static func testPreviewConsistency(_ processor: ImageProcessingService, library: [FilterPreset: CubeLUT],
+                                       autoTone: AutoToneProfile? = nil) async throws {
         let invert = try CubeLUT.parse(cube(inverted: true), filename: "capture.cube")
         for colorSpace in [FilterEngine.colorSpace, CGColorSpace(name: CGColorSpace.adobeRGB1998)!] {
             let data = try jpeg(width: 320, height: 200, space: colorSpace)
-            let thumbnails = try await processor.filterThumbnails(data, settings: FilterSettings(), lut: invert, bundledLUTs: library)
+            let thumbnails = try await processor.filterThumbnails(data, settings: FilterSettings(), lut: invert,
+                                                                  bundledLUTs: library, autoTone: autoTone)
             try check(thumbnails.count == FilterPreset.allCases.count && thumbnails.values.allSatisfy { max($0.image.width, $0.image.height) <= 160 },
                       "live filter strip renders every preset at a bounded thumbnail size")
             let bundledPixels = library.keys.compactMap { thumbnails[$0] }.map { Data(pixels($0.image)) }
@@ -239,15 +241,16 @@ struct PhotoPipelineTests {
             for preset in FilterPreset.allCases {
                 var futureSettings = FilterSettings(preset: preset, intensity: 0.7, exposure: 0.25)
                 let cube = preset == .custom ? invert : library[preset]
-                let preview = try await processor.renderPreview(data, settings: futureSettings, lut: cube)
-                let look = CaptureLook(recipe: FilterRecipe(settings: futureSettings, lut: cube),
+                let preview = try await processor.renderPreview(data, settings: futureSettings, lut: cube, autoTone: autoTone)
+                let look = CaptureLook(recipe: FilterRecipe(settings: futureSettings, lut: cube, autoTone: autoTone),
                                        referenceFrame: preview, capturedAt: Date())
                 // The user selects another look while this photo is transferring.
                 futureSettings.preset = preset == .mono ? .warm : .mono
                 futureSettings.intensity = 0.1
                 futureSettings.exposure = -1
                 let photo = try await processor.processPhoto(data, filename: "capture.jpg", look: look)
-                try check(photo.settings == look.recipe.settings && photo.filterTitle == (preset == .custom ? invert.title : preset.title),
+                try check(photo.settings == look.recipe.settings && photo.autoTone == autoTone
+                          && photo.filterTitle == (preset == .custom ? invert.title : preset.title) + (autoTone == nil ? "" : " · 自动"),
                           "capture uses its immutable recipe after the UI changes")
                 let before = pixels(preview.image), after = pixels(decodedImage(photo.filteredURL))
                 try check(before.count == after.count, "preview/export reference dimensions")
@@ -260,6 +263,11 @@ struct PhotoPipelineTests {
                 let recipeData = try Data(contentsOf: photo.filteredURL.deletingPathExtension().appendingPathExtension("json"))
                 let record = try JSONSerialization.jsonObject(with: recipeData) as! [String: Any]
                 try check(record["preset"] as? String == preset.rawValue && record["outputColorSpace"] as? String == "sRGB", "recorded recipe and output profile")
+                if let autoTone {
+                    let automatic = try JSONDecoder().decode(AutoToneProfile.self, from: JSONSerialization.data(withJSONObject: record["autoTone"]!))
+                    try check(automatic == autoTone && record["autoToneAlgorithmVersion"] as? Int == 1
+                              && record["autoToneSource"] as? String == "locked-displayed-preview", "export records the exact displayed auto profile")
+                } else { try check(record["autoTone"] == nil, "disabled auto leaves the legacy recipe unchanged") }
                 if let cube, preset.usesLUT {
                     let cubeURL = photo.filteredURL.deletingPathExtension().appendingPathExtension("lut-rgba")
                     let retainedLUT = try Data(contentsOf: cubeURL)
@@ -275,7 +283,7 @@ struct PhotoPipelineTests {
                 }
             }
         }
-        print("PASS: all \(FilterPreset.allCases.count) looks match preview/export within JPEG tolerance for sRGB and Adobe RGB inputs; capture reference and recipe remain fixed")
+        print("PASS: all \(FilterPreset.allCases.count) looks match preview/export for sRGB and Adobe RGB; auto \(autoTone == nil ? "OFF" : "ON"), capture reference and recipe remain fixed")
     }
 
     static func main() async throws {
@@ -292,8 +300,13 @@ struct PhotoPipelineTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let processor = ImageProcessingService(documents: folder)
         try await testPreviewConsistency(processor, library: library)
+        let automatic = try await testAutoTone(processor)
+        try await testPreviewConsistency(processor, library: library, autoTone: automatic)
         let source = try jpeg(width: 6000, height: 4000)
-        let cameraLook = CaptureLook(recipe: FilterRecipe(settings: FilterSettings(preset: .fujiAstia), lut: library[.fujiAstia]),
+        let largeAnalysis = try await processor.analyzeAutoTone(source)
+        try check(max(largeAnalysis.width, largeAnalysis.height) <= 320, "24MP analysis is independently downsampled")
+        print(String(format: "BENCH (macOS runner): 24MP JPEG thumbnail analysis %.1f ms", largeAnalysis.milliseconds))
+        let cameraLook = CaptureLook(recipe: FilterRecipe(settings: FilterSettings(preset: .fujiAstia), lut: library[.fujiAstia], autoTone: automatic),
                                      resolutionRequirement: .zve10(imageSize: 1, aspect: 1))
         let photo = try await processor.processPhoto(source, filename: "DSC00001.JPG", look: cameraLook,
                                                     expectedWidth: 6000, expectedHeight: 4000)

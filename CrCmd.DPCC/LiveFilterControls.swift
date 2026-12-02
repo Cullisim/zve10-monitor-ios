@@ -5,17 +5,22 @@ struct LiveFilterPicker: View {
     @ObservedObject var viewModel: CameraViewModel
     var compact = false
     var showsStrength = true
+    var showsAutoTone = true
     @State private var category = FilterCategory.fuji
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 14) {
-                    ForEach(FilterCategory.allCases) { item in
-                        Button { category = item } label: {
-                            Text(item.rawValue).font(.caption)
-                                .foregroundStyle(category == item ? Color.yellow : Color.secondary)
-                        }.buttonStyle(.plain)
+            if showsAutoTone, !compact { AutoToneControls(viewModel: viewModel) }
+            HStack(spacing: 10) {
+                if showsAutoTone, compact { AutoToneControls(viewModel: viewModel, compact: true) }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        ForEach(FilterCategory.allCases) { item in
+                            Button { category = item } label: {
+                                Text(item.rawValue).font(.caption)
+                                    .foregroundStyle(category == item ? Color.yellow : Color.secondary)
+                            }.buttonStyle(.plain)
+                        }
                     }
                 }
             }
@@ -93,6 +98,16 @@ struct LiveFilterPicker: View {
     }
 }
 
+struct AutoToneControls: View {
+    @ObservedObject var viewModel: CameraViewModel
+    var compact = false
+    var body: some View {
+        AutoTonePanel(isEnabled: $viewModel.autoToneEnabled, strength: $viewModel.autoToneStrength,
+                      summary: viewModel.autoToneSummary, status: viewModel.autoToneStatus, compact: compact,
+                      isBusy: viewModel.isPhotoBusy || viewModel.isWaitingForPhoto)
+    }
+}
+
 struct LatestPhotoButton: View {
     @ObservedObject var viewModel: CameraViewModel
     let action: () -> Void
@@ -155,6 +170,8 @@ struct PhotoReviewFlash: View {
             }
         }
         .onChange(of: viewModel.filterSettings) { _, _ in isVisible = false }
+        .onChange(of: viewModel.autoToneEnabled) { _, _ in isVisible = false }
+        .onChange(of: viewModel.autoToneStrength) { _, _ in isVisible = false }
         .onChange(of: viewModel.isCapturingPhoto) { _, capturing in if capturing { isVisible = false } }
         .onDisappear { hideTask?.cancel(); isVisible = false }
     }
