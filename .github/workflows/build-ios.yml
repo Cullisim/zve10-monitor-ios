@@ -23,8 +23,8 @@ concurrency:
 
 jobs:
   build:
-    # Alternate hosted pool, retaining the tested Xcode 26.3 / iOS 26.2 SDK.
-    runs-on: macos-26
+    # Standard Intel pool avoids a busy Apple Silicon queue; Xcode stays pinned.
+    runs-on: macos-26-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 30
