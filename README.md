@@ -8,9 +8,9 @@
 
 上游基础版本为 [`c46fc57`](https://github.com/sohtamei/CrCmd.DPCC.ios/tree/c46fc57b45233421c4d95ee358ae067b7d0285dc)，原始说明完整保留在 [UPSTREAM-README.md](UPSTREAM-README.md)，原 [Apache-2.0 许可证](LICENSE) 保持不变。本项目由 Cullisim 维护，是社区修改版，与 Sony、Apple、FUJIFILM 无隶属或官方背书关系。
 
-**当前公开测试版：v1.9（构建 9）。**
+**当前公开测试版：v1.10（构建 10），增加一键自动优化初版。**
 
-[下载安装包](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.9) · [下载对应源码](https://github.com/Cullisim/zve10-monitor-ios/archive/refs/tags/v1.9.zip) · [Windows 安装与测试](WINDOWS-TESTING.md) · [反馈问题](https://github.com/Cullisim/zve10-monitor-ios/issues)
+[下载安装包](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.10) · [下载对应源码](https://github.com/Cullisim/zve10-monitor-ios/archive/refs/tags/v1.10.zip) · [Windows 安装与测试](WINDOWS-TESTING.md) · [反馈问题](https://github.com/Cullisim/zve10-monitor-ios/issues)
 
 ## 已有功能
 
@@ -20,6 +20,7 @@
 | 横竖屏切换 | 默认跟随手机，支持竖屏及左右横屏；也可选择保持横屏 |
 | 完整画面 / 铺满屏幕 | 完整画面保留取景范围；铺满屏幕会裁切边缘 |
 | 实时滤镜 | 点击滤镜缩略图即可预览，可调强度与处理曝光 |
+| 一键自动优化 | 小图估计曝光与影调，拍照锁定参数并用于原尺寸 JPEG；默认关闭，支持强度调节 |
 | 内置 LUT | 16 个内置 LUT，含 8 个富士风格近似预设；共 23 个预设选项，含原色与自定义入口 |
 | 导入滤镜与照片 | 支持标准 2–64 点三维 `.cube` LUT，以及手动导入 JPEG |
 | 原尺寸 JPEG 处理 | 接收相机原图，保留原始文件与照片像素尺寸，输出 sRGB JPEG |
@@ -27,7 +28,9 @@
 | 拍摄参数 | 显示相机上报的模式、光圈、快门、ISO、曝光补偿、白平衡及可用电量 |
 | 手机水平仪 | 根据手机重力方向显示倾斜，接近水平时变绿，可在设置中关闭 |
 
-App 快门会锁定当时显示的滤镜配方，接收到的原尺寸 JPEG 使用同一套滤镜算法导出。相机实时流与拍摄 JPEG 本身可能存在色调、曝光和分辨率差异，因此“使用同一算法”并不代表已经完成实拍色彩标定。
+App 快门会锁定当时显示的滤镜与自动优化配方，接收到的原尺寸 JPEG 使用同一套算法导出，不会拍完重新分析另一组自动参数。相机实时流与拍摄 JPEG 本身可能存在色调、曝光和分辨率差异，因此“使用同一算法”并不代表已经完成实拍色彩标定。
+
+v1.10 可点滤镜分类左侧的 **自动** 开启影调优化；设置页可调强度。初版保持相机白平衡，保守调整曝光、黑白层次、阴影和高光。它是独立实现，效果不保证与 Lightroom Auto 相同。使用与性能边界见 [自动优化说明](doc/AUTO-TONE.md)。
 
 ## 设备与验证范围
 
@@ -39,7 +42,7 @@ App 快门会锁定当时显示的滤镜配方，接收到的原尺寸 JPEG 使�
 
 ## 下载与安装
 
-前往 [v1.9 Releases](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.9)，下载 `ZVE10Monitor-v1.9-unsigned.ipa`。同页提供源码 ZIP、构建记录、许可证说明和 `SHA256SUMS.txt`。
+前往 [v1.10 Releases](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.10)，下载 `ZVE10Monitor-v1.10-unsigned.ipa`。同页提供源码 ZIP、构建记录、许可证说明和 `SHA256SUMS.txt`；[v1.9](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.9) 保留供对照。
 
 IPA 是**未签名安装包**，需要自行签名安装。Windows 用户可参考 [Sideloadly 官方网站](https://sideloadly.io/) 和本仓库的 [Windows 指引](WINDOWS-TESTING.md)；Mac 用户可通过 Xcode 选择自己的开发团队后编译安装。更新现有安装时，使用原来的 Apple 账号与 Bundle ID。
 
@@ -51,7 +54,7 @@ IPA 是**未签名安装包**，需要自行签名安装。Windows 用户可参�
 2. 使用支持数据传输的线材连接手机与相机。初代 ZV-E10 的相机端是 **Multi / Micro USB**，iPhone 16 Pro 端是 USB-C，请按接口选择线材或转接方案。
 3. 在相机上选择 **电脑遥控（PC Remote）**。根据菜单可用项，设置保存至 **电脑+拍摄装置（PC+Camera）**、电脑保存图像尺寸为 **原始（Original）**；如使用 RAW+JPEG，传至电脑的格式选择 **仅 JPEG**。
 4. 打开 App，选择 USB，点击 **连接相机**。默认连接后进入全屏监看，点击滤镜缩略图即可切换效果。
-5. 在 **⚙️** 中确认自动接收原图及自动保存到系统相册已开启。点 App 快门，或按相机快门后等待接收和处理。
+5. 在 **⚙️** 中确认自动接收原图及自动保存到系统相册已开启。需要自动优化时，开启 **自动** 并等首帧分析完成，再点 App 快门锁定显示参数；相机机身快门也可触发接收，但事件上报时序仍需实机核对。
 6. 完成后查看系统相册或最近成片。原片与导出文件也保留在 **文件 → 我的 iPhone → ZV-E10 Monitor → ZVE10Photos**。
 
 如果原图准备失败，先在相机中核对上述设置，再点 **重新检查**。初代 ZV-E10 在手动设置正确后，也可使用 **按相机现有设置校验试拍**。接收到的 JPEG 仍会校验像素尺寸，2M 传输图不会作为原尺寸成片导出。详见 [接收兼容性说明](doc/DEVELOPMENT-NOTES.md#original-photo-reception-compatibility-17)。
@@ -79,25 +82,28 @@ IPA 是**未签名安装包**，需要自行签名安装。Windows 用户可参�
 ```sh
 git clone https://github.com/Cullisim/zve10-monitor-ios.git
 cd zve10-monitor-ios
-git checkout v1.9
+git checkout v1.10
 open "CrCmd DPCC.xcodeproj"
 ```
 
-在 Xcode 中选择 **ZVE10Monitor** scheme，设置自己的签名团队和 Bundle ID，再连接 iPhone 运行。已验证构建环境为 **Xcode 26.3 / macOS 15**；本地 iOS 构建需要 Mac。
+在 Xcode 中选择 **ZVE10Monitor** scheme，设置自己的签名团队和 Bundle ID，再连接 iPhone 运行。已验证构建环境包含 **Xcode 26.3 / macOS 15、26**；本地 iOS 构建需要 Mac。
 
 只有 Windows 时，可使用 [GitHub Actions](https://github.com/Cullisim/zve10-monitor-ios/actions)：`Build iOS monitor` 会在应用源码变更或手动运行时执行测试并生成未签名 IPA，下载后自行签名安装。Actions 临时产物与 Releases 长期下载入口分开提供。
 
-发布包来自已通过测试的应用提交，发布标签额外包含说明与发布工具；二者的应用源码、工程配置及资源一致。对应提交和构建链接见 [v1.9 构建记录](releases/v1.9/BUILD-INFO.json)。
+发布包来自已通过测试的应用提交，发布标签额外包含说明与发布工具；二者的应用源码、工程配置及资源一致。对应提交和构建链接见 [v1.10 构建记录](releases/v1.10/BUILD-INFO.json)。
 
 ## 验证与开发资料
 
+[v1.10 构建](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/46910095549) 已通过全部 23 个预设在自动开启／关闭、sRGB／Adobe RGB 下的预览与导出比较，以及自动强度为零的精确旁路、曲线与中性色、更新节奏、配方锁定、24MP 导出和现有接收回归。iPhone Release 编译成功。macOS 性能记录及合成测试图用于开发验证，真实手机性能和照片效果仍需实测。
+
 [v1.9 构建](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/46264979666) 已通过原图接收回归、全部 23 个预设的预览／导出比较、6000×4000 JPEG 导出、EXIF 方向与原文件保留、参数解析、方向与水平仪计算测试，以及 iPhone Release 编译。另生成 8 张参数和水平仪预览供布局检查。
 
-- [详细测试记录](releases/v1.9/BUILD-CHECKS.txt)
+- [v1.10 测试记录](releases/v1.10/BUILD-CHECKS.txt)
+- [自动优化设计与限制](doc/AUTO-TONE.md)
 - [Windows 安装与真机测试](WINDOWS-TESTING.md)
 - [版本实现与历史开发说明](doc/DEVELOPMENT-NOTES.md)
 - [LUT 可复现生成流程](Tools/README.md)
-- [v1.9 发布说明](releases/v1.9/RELEASE-NOTES.md)
+- [v1.10 发布说明](releases/v1.10/RELEASE-NOTES.md)
 
 反馈时请附相机型号、手机型号、系统与 App 版本、连接方式及复现步骤。原图接收问题可附设置页中的 **原图接收诊断**，提交前自行检查日志与照片是否包含个人信息。
 

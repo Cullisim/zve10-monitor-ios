@@ -1,0 +1,35 @@
+2026-12-02T15:04:55.2866010Z PASS: 8 reproducible JPEG film-style LUTs, pinned MIT source, neutral WB recipes and reference colours (check only)
+2026-12-02T15:06:10.0271190Z Tests/PhotoPipelineTests.swift:332:36: warning: instance method 'makeIterator' is unavailable from asynchronous contexts; this is an error in the Swift 6 language mode
+2026-12-02T15:06:10.0378690Z     |                                    `- warning: instance method 'makeIterator' is unavailable from asynchronous contexts; this is an error in the Swift 6 language mode
+2026-12-02T15:06:46.5496460Z PASS: bounded PTP original-photo metadata and Sony transfer properties
+2026-12-02T15:06:46.5506380Z PASS: live camera parameter units, rational shutter, ISO flags, signed EV, truthful WB/missing values and stale-state handling
+2026-12-02T15:06:46.5514460Z PASS: portrait/landscape gravity mapping, 180-degree flip, orientation debounce, flat-pose rejection and interface-relative phone level
+2026-12-02T15:06:46.5521900Z PASS: Sony legacy/single-list parsing, destination-first setup, delayed readback without events, disabled RAW+J, explicit failures and ZV-E10 size gate
+2026-12-02T15:06:46.5528040Z PASS: LUT validation, channel order, color-space mapping, and strength
+2026-12-02T15:06:46.5537620Z PASS: automatic/manual save deduplication, failure retry, and saved-state persistence
+2026-12-02T15:06:46.5543110Z PASS: 16 distinct bundled LUTs, eight Fuji approximations, category coverage, integrity and provenance checks
+2026-12-02T15:06:46.5551570Z PASS: Core Image matches all 72 source-engine reference colours; ACROS stays monochrome
+2026-12-02T15:06:46.5554990Z PASS: all 23 looks match preview/export for sRGB and Adobe RGB; auto OFF, capture reference and recipe remain fixed
+2026-12-02T15:06:46.5561750Z BENCH (macOS runner, not iPhone): 320px analysis 83.0 ms; 33-point auto LUT 13.2 ms
+2026-12-02T15:06:46.5569640Z PASS: bounded automatic exposure/curves, high/low-key guards, neutral colours, exact bypass, cadence/smoothing and captured-profile isolation
+2026-12-02T15:06:46.5575660Z PASS: all 23 looks match preview/export for sRGB and Adobe RGB; auto ON, capture reference and recipe remain fixed
+2026-12-02T15:06:46.5577760Z BENCH (macOS runner): 24MP JPEG thumbnail analysis 44.4 ms
+2026-12-02T15:06:46.5585920Z PASS: 6000×4000 JPEG export, unchanged original file, and EXIF preservation
+2026-12-02T15:06:46.5593070Z PASS: 2M transfer rejected before export while original bytes are retained
+2026-12-02T15:06:46.5597330Z PASS: portrait EXIF orientation and reprocessing from the original
+2026-12-02T15:06:46.5599000Z PASS: invalid/RAW inputs cannot masquerade as full-resolution JPEG; original retained
+2026-12-02T15:06:46.5602290Z All photo pipeline tests passed.
+2026-12-02T15:07:29.2151210Z Rendered camera parameter overlay: landscape 1472 320
+2026-12-02T15:07:29.2153570Z Rendered camera parameter overlay: portrait 702 320
+2026-12-02T15:07:29.2154680Z Rendered camera parameter overlay: waiting 702 320
+2026-12-02T15:07:29.2156420Z Rendered phone level: level-left 702 320
+2026-12-02T15:07:29.2157420Z Rendered phone level: level-right 702 320
+2026-12-02T15:07:29.2175370Z Rendered phone level: level-portrait 702 320
+2026-12-02T15:07:29.2228320Z Rendered phone level: level-flat 702 320
+2026-12-02T15:07:29.2229240Z Rendered phone level: combined landscape 1280 320
+2026-12-02T15:07:29.2231340Z Rendered automatic tone: four synthetic scenes, phone settings and compact toolbar
+2026-12-02T15:09:41.9624320Z 2026-12-02 15:09:41.695 appintentsmetadataprocessor[9995:33262] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+2026-12-02T15:09:42.6215240Z ** BUILD SUCCEEDED **
+2026-12-02T15:09:43.4682700Z Verified app metadata, icon, and 16 bundled LUTs including 8 Fuji approximations: 1.10
+Local verification: artifact SHA256, archive/IPA CRC, app version/build, Files/Photos/motion metadata and 16 LUT hashes passed.
+Visual QA: four synthetic tone scenes and compact toolbar inspected; controls text/layout inspected. macOS ImageRenderer shows a native Slider placeholder; iPhone slider requires device verification.

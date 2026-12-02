@@ -1,0 +1,31 @@
+{
+  "version": "1.10",
+  "build": "10",
+  "commit": "3520a02f487908223ef72b14806d4bd7440584fd",
+  "run": "https://github.com/Cullisim/zve10-monitor-ios/actions/runs/46910095549",
+  "artifactID": 15620596272,
+  "artifactSHA256": "ce44be117460e0e4c2395f19a4f716d6d86fc0e17d47d75611bb1fddeb22c9a2",
+  "ipaSHA256": "9855c37736662f03e6a320aad0d6b88813bfb26f37963d301fe68d2460dd27ee",
+  "ipaBytes": 10131330,
+  "bundleID": "local.zve10.monitor",
+  "builtInLUTs": 16,
+  "filterPresets": 23,
+  "runner": "macos-26-intel",
+  "architecture": "x86_64",
+  "xcode": "26.3",
+  "autoToneAlgorithmVersion": 1,
+  "autoToneDefaultEnabled": false,
+  "autoToneDefaultStrength": 0.7,
+  "validation": "All 23 presets with auto OFF/ON and sRGB/Adobe RGB preview-export comparisons; bounded analysis; neutral/bypass/cadence/frozen recipe tests; 24MP JPEG; original-photo regressions; 11 QA renderings; iPhone release build; archive/IPA/LUT checksums passed",
+  "macOSBenchmarkOnly": {
+    "thumbnailAnalysisMilliseconds": 83.0,
+    "autoCubeMilliseconds": 13.2,
+    "original24MPThumbnailAnalysisMilliseconds": 44.4
+  },
+  "autoToneDeviceVerified": false,
+  "phoneMotionDeviceVerified": false,
+  "liveCameraParametersDeviceVerified": false,
+  "upstreamRepository": "https://github.com/sohtamei/CrCmd.DPCC.ios",
+  "upstreamBaseCommit": "c46fc57b45233421c4d95ee358ae067b7d0285dc",
+  "visualQA": "Synthetic tone comparison and compact toolbar inspected; native Slider snapshot unsupported by macOS ImageRenderer, iPhone validation pending"
+}

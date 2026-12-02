@@ -8,7 +8,7 @@ on:
       tag:
         description: Existing release tag with a releases/<tag>/BUILD-INFO.json manifest
         required: true
-        default: v1.9
+        default: v1.10
 
 permissions:
   contents: read
