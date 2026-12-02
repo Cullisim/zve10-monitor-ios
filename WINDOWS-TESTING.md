@@ -1,6 +1,6 @@
 # ZV-E10 大画面测试版
 
-本项目基于上游 [sohtamei/CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios) 的 `c46fc57` 二次开发。当前公开测试版为 **v1.10（构建 10）**，可从 [Releases](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.10) 下载未签名 IPA。用户已反馈初代 ZV-E10 与 iPhone 16 Pro 的 USB 监看及 v1.7 原图接收可用；新增自动优化、参数显示、旋转和手机水平仪仍需按下述步骤进行真机验证。原项目说明和许可证见仓库首页。
+本项目基于上游 [sohtamei/CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios) 的 `c46fc57` 二次开发。当前公开测试版为 **v1.11（构建 11）**，可从 [Releases](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.11) 下载未签名 IPA。用户已反馈初代 ZV-E10 与 iPhone 16 Pro 的 USB 监看及 v1.7 原图接收可用；新增人像美颜、自动优化、参数显示、旋转和手机水平仪仍需按下述步骤进行真机验证。原项目说明和许可证见仓库首页。
 
 ## 1.11 人像美颜初版
 

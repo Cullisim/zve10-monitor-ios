@@ -97,21 +97,24 @@ open "CrCmd DPCC.xcodeproj"
 
 ## 验证与开发资料
 
+[v1.11 构建](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/46916988685) 已通过人像区域与眼唇保护、不同亮度肤色、Vision 五官定位、精确旁路、拍摄参数锁定、预览／导出一致性及 24MP 原片保留测试，并通过现有滤镜、自动影调和接收回归。iPhone Release 编译成功。已检查人像前后对照及蒙版图；手机帧率、发热、滑块交互和实拍效果仍待真机验证。
+
 [v1.10 构建](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/46910095549) 已通过全部 23 个预设在自动开启／关闭、sRGB／Adobe RGB 下的预览与导出比较，以及自动强度为零的精确旁路、曲线与中性色、更新节奏、配方锁定、24MP 导出和现有接收回归。iPhone Release 编译成功。macOS 性能记录及合成测试图用于开发验证，真实手机性能和照片效果仍需实测。
 
 [v1.9 构建](https://github.com/Cullisim/zve10-monitor-ios/actions/runs/46264979666) 已通过原图接收回归、全部 23 个预设的预览／导出比较、6000×4000 JPEG 导出、EXIF 方向与原文件保留、参数解析、方向与水平仪计算测试，以及 iPhone Release 编译。另生成 8 张参数和水平仪预览供布局检查。
 
-- [v1.10 测试记录](releases/v1.10/BUILD-CHECKS.txt)
+- [v1.11 测试记录](releases/v1.11/BUILD-CHECKS.txt)
+- [人像美颜设计、开源来源与限制](doc/PORTRAIT-RETOUCHING.md)
 - [自动优化设计与限制](doc/AUTO-TONE.md)
 - [Windows 安装与真机测试](WINDOWS-TESTING.md)
 - [版本实现与历史开发说明](doc/DEVELOPMENT-NOTES.md)
 - [LUT 可复现生成流程](Tools/README.md)
-- [v1.10 发布说明](releases/v1.10/RELEASE-NOTES.md)
+- [v1.11 发布说明](releases/v1.11/RELEASE-NOTES.md)
 
 反馈时请附相机型号、手机型号、系统与 App 版本、连接方式及复现步骤。原图接收问题可附设置页中的 **原图接收诊断**，提交前自行检查日志与照片是否包含个人信息。
 
 ## 致谢与许可证
 
-感谢 **SohtaMei / sohtamei** 提供 [CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios) 的相机通信和控制基础，感谢 Lightframes 与 Sadziu 及贡献者提供滤镜资源和色彩引擎。
+感谢 **SohtaMei / sohtamei** 提供 [CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios) 的相机通信和控制基础，感谢 Lightframes 与 Sadziu 及贡献者提供滤镜资源和色彩引擎，感谢 [YuAo](https://github.com/YuAo/YUCIHighPassSkinSmoothing) 提供高反差细节保护参考实现。
 
 应用源码沿用上游 [Apache-2.0](LICENSE) 许可证，保留原有版权与来源声明；第三方资源分别遵循自身的 CC0-1.0、MIT 许可证。参见 [NOTICE](NOTICE)、[第三方来源与许可证](THIRD-PARTY-NOTICES.md) 及 [上游原始说明](UPSTREAM-README.md)。

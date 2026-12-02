@@ -63,6 +63,10 @@ def verify(tag, ipa):
         for name in ("LICENSE.txt", "UPSTREAM-README.txt", "FUJI-RECIPE-CONVERTER-LICENSE.txt"):
             require(archive.read(bundle + name) == (ROOT / "Resources/PhotoLooks.bundle" / name).read_bytes(),
                     "Bundled license mismatch: " + name)
+        if metadata.get("portraitAlgorithmVersion"):
+            name = "YUCI-HIGH-PASS-LICENSE.txt"
+            require(archive.read(bundle + name) == (ROOT / "Tools/Vendor/YUCIHighPassSkinSmoothing/LICENSE").read_bytes(),
+                    "Missing original MIT notice for portrait detail masking")
     return release, metadata
 
 
