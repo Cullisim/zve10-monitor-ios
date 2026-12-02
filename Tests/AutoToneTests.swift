@@ -5,7 +5,9 @@ import CoreGraphics
 extension PhotoPipelineTests {
     static func testAutoTone(_ processor: ImageProcessingService) async throws -> AutoToneProfile {
         func estimate(_ levels: [Int]) throws -> AutoToneProfile {
-            let rgba = levels.flatMap { [UInt8($0), UInt8($0), UInt8($0), 255] }
+            let rgba: [UInt8] = levels.flatMap { value -> [UInt8] in
+                [UInt8(value), UInt8(value), UInt8(value), UInt8(255)]
+            }
             return try AutoToneEstimator.estimate(rgba: rgba, width: levels.count, height: 1)
         }
         for level in [0, 128, 255] {
