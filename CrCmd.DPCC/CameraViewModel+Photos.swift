@@ -91,12 +91,13 @@ extension CameraViewModel {
                 var recipe = capturedRecipe
                 var analysis: AutoToneAnalysis?
                 let now = ProcessInfo.processInfo.systemUptime
-                if enabled, !isPhotoBusy, !isWaitingForPhoto, pendingCaptureLook == nil,
+                if enabled, !isPhotoBusy, !isWaitingForPhoto,
                    UIApplication.shared.applicationState == .active, autoToneTracker.shouldAnalyze(at: now) {
                     autoToneTracker.beginAttempt(at: now)
                     do {
                         let result = try await imageProcessor.analyzeAutoTone(data)
                         guard previewRevision == revision, connectionID == connection else { return }
+                        guard !isPhotoBusy, !isWaitingForPhoto else { return }
                         autoToneTracker.accept(result.profile)
                         analysis = result
                         autoToneError = nil

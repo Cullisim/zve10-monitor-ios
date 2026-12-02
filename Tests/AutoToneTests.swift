@@ -69,6 +69,21 @@ extension PhotoPipelineTests {
         try check(pixels(before.image) == pixels(zero.image), "zero auto strength preserves the old rendered pixels exactly")
         let after = try await processor.renderPreview(data, settings: FilterSettings(), lut: nil, autoTone: active)
         try check(pixels(before.image) != pixels(after.image), "automatic tone actually changes output pixels")
+        let greyBytes = (0...255).flatMap { [UInt8($0), UInt8($0), UInt8($0), UInt8(255)] }
+        let provider = CGDataProvider(data: Data(greyBytes) as CFData)!
+        let bitmap = CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.last.rawValue)
+        let greyImage = CGImage(width: 256, height: 1, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 1024,
+                                space: FilterEngine.colorSpace, bitmapInfo: bitmap, provider: provider,
+                                decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+        let greyOutput = try FilterEngine.apply(FilterSettings(), lut: nil, to: CIImage(cgImage: greyImage), autoTone: active)
+        let renderContext = CIContext(options: [.workingColorSpace: FilterEngine.colorSpace])
+        var rendered = [UInt8](repeating: 0, count: greyBytes.count)
+        renderContext.render(greyOutput, toBitmap: &rendered, rowBytes: 1024, bounds: greyOutput.extent,
+                             format: .RGBA8, colorSpace: FilterEngine.colorSpace)
+        for i in stride(from: 0, to: rendered.count, by: 4) {
+            let channels = rendered[i..<i + 3].map(Int.init)
+            try check(channels.max()! - channels.min()! <= 3, "rendered automatic LUT preserves neutral greys within interpolation tolerance")
+        }
         let began = ProcessInfo.processInfo.systemUptime
         let cube = active.cubeData()
         let milliseconds = (ProcessInfo.processInfo.systemUptime - began) * 1000
