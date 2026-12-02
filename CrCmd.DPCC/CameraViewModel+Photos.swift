@@ -19,7 +19,13 @@ extension CameraViewModel {
     var currentRecipe: FilterRecipe {
         FilterRecipe(settings: filterSettings,
                      lut: filterSettings.preset == .custom ? importedLUT : bundledLUTs[filterSettings.preset],
-                     autoTone: autoToneEnabled ? autoToneTracker.profile?.scaled(by: autoToneStrength) : nil)
+                     autoTone: autoToneEnabled ? autoToneTracker.profile?.scaled(by: autoToneStrength) : nil,
+                     portrait: portraitSettings.isActive ? portraitSettings.safe : nil)
+    }
+    var portraitStatus: String {
+        guard portraitSettings.isActive else { return portraitSettings.isEnabled ? "参数为零 · 保持原效果" : "默认关闭 · 人脸局部处理" }
+        guard let count = portraitFaceCount else { return "等待当前画面识别人脸" }
+        return count == 0 ? "未检测到可靠人脸 · 保持原效果" : "识别到 \(count) 张人脸 · 保护眼睛、眉毛与嘴唇"
     }
     var autoToneSummary: String {
         if let profile = displayedLook?.recipe.autoTone, autoToneEnabled { return profile.summary }
@@ -67,6 +73,7 @@ extension CameraViewModel {
         filterThumbnails = [:]
         lastThumbnailsAt = .distantPast
         autoToneTracker.reset()
+        portraitFaceCount = nil
         autoToneAnalysisMS = nil
         autoToneError = nil
     }
@@ -102,16 +109,18 @@ extension CameraViewModel {
                         analysis = result
                         autoToneError = nil
                         recipe = FilterRecipe(settings: capturedRecipe.settings, lut: capturedRecipe.lut,
-                                              autoTone: autoToneTracker.profile?.scaled(by: strength))
+                                              autoTone: autoToneTracker.profile?.scaled(by: strength), portrait: capturedRecipe.portrait)
                     } catch {
                         guard previewRevision == revision, connectionID == connection else { return }
                         autoToneError = error.localizedDescription
                     }
                 }
-                let frame = try await imageProcessor.renderPreview(data, settings: recipe.settings, lut: recipe.lut, autoTone: recipe.autoTone)
+                let frame = try await imageProcessor.renderPreview(data, settings: recipe.settings, lut: recipe.lut,
+                                                                   autoTone: recipe.autoTone, portrait: recipe.portrait)
                 guard previewRevision == revision, connectionID == connection else { return }
                 displayedLook = CaptureLook(recipe: recipe, referenceFrame: frame)
                 previewImage = UIImage(cgImage: frame.image)
+                portraitFaceCount = frame.portraitFaceCount
                 isPreviewCurrent = !enabled || recipe.autoTone != nil
                 if let analysis { autoToneAnalysisMS = analysis.milliseconds }
                 lastPreviewError = nil
@@ -137,7 +146,7 @@ extension CameraViewModel {
             defer { isRenderingThumbnails = false }
             do {
                 let images = try await imageProcessor.filterThumbnails(data, settings: recipe.settings, lut: customLUT,
-                                                                       bundledLUTs: library, autoTone: recipe.autoTone)
+                                                                       bundledLUTs: library, autoTone: recipe.autoTone, portrait: recipe.portrait)
                 guard revision == previewRevision, connectionID == connection else { return }
                 filterThumbnails = images.mapValues { UIImage(cgImage: $0.image) }
             } catch { outputLog("滤镜缩略图：\(error.localizedDescription)") }
@@ -327,7 +336,7 @@ extension CameraViewModel {
         guard useAuto else { return look }
         let analysis = try await imageProcessor.analyzeAutoTone(data)
         return CaptureLook(recipe: FilterRecipe(settings: look.recipe.settings, lut: look.recipe.lut,
-                                                autoTone: analysis.profile.scaled(by: strength)))
+                                                autoTone: analysis.profile.scaled(by: strength), portrait: look.recipe.portrait))
     }
 
     func refreshSavePermission() {

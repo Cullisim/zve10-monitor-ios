@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/YuAo/YUCIHighPassSkinSmoothing",
+  "commit": "b5057b98f3488464da5f40cfd57067ed14450485",
+  "license": "MIT",
+  "usage": "Adapted detail-mask kernels in PortraitRetouching.swift; no Vivid dependency; new face/skin mask and colour controls.",
+  "files": {
+    "LICENSE": "1ad63e4c6ef5ce4a26244d6b278479c86fa3ed3e300f2fd79bd69c5d33bbd6dd",
+    "Sources/YUCIHighPass.cikernel": "c5ad441af4be140c72da0d5f8bbbeb1eea66d46ea8dec51bfdc4964d2d7c48f8",
+    "Sources/YUCIGreenBlueChannelOverlayBlend.cikernel": "f90955be3628f0c7af735da2d8f2f14241722300910054b3da378fb15b83f00e",
+    "Sources/YUCIHighPassSkinSmoothingMaskBoost.cikernel": "1a42caa6fb192ffec2792be3c6b0417fcfd006de70fb8a192fd6aa202f4c49dc"
+  }
+}

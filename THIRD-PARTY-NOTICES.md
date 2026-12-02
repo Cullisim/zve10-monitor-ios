@@ -30,6 +30,15 @@
 
 这些预设是独立的风格近似，并非 FUJIFILM 官方相机配置文件。相关风格名称用于说明灵感来源。每个 LUT 的来源、许可证和校验值见 [Catalog.json](Resources/PhotoLooks.bundle/Catalog.json)。
 
+## YUCIHighPassSkinSmoothing
+
+- 作者：Yu Ao；来源：<https://github.com/YuAo/YUCIHighPassSkinSmoothing>。
+- 固定提交：`b5057b98f3488464da5f40cfd57067ed14450485`。
+- 许可证：**MIT**；[原许可证](Tools/Vendor/YUCIHighPassSkinSmoothing/LICENSE) 和 [App 内的许可证](Resources/PhotoLooks.bundle/YUCI-HIGH-PASS-LICENSE.txt)。
+- 本项目在 `PortraitRetouching.swift` 中适配三个高反差细节保护 kernel，增加 Swift 集成、人脸与五官约束、肤色区域及有界颜色控制。原始 kernel 和 SHA-256 保留在 `Tools/Vendor/YUCIHighPassSkinSmoothing`，未引入 Vivid 依赖。
+
+`Tests/Fixtures/astronaut.png` 是公共领域的 NASA / Eileen Collins 资料照片，仅用于可复现测试，不随 iPhone App 分发；出处、公共领域说明和校验值见 [测试素材说明](Tests/Fixtures/README.md)。
+
 ## 分发说明
 
 本仓库保留上游版权及许可证文件。源码 ZIP 包含以上文件与资源；IPA 内的 `PhotoLooks.bundle` 包含滤镜原始声明与 MIT 许可证，Release 附件同时提供应用 LICENSE 与本来源说明。第三方资源沿用各自许可证。

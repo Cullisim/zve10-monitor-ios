@@ -75,6 +75,8 @@ actor ImageProcessingService {
                                              .workingColorSpace: FilterEngine.colorSpace,
                                              .outputColorSpace: FilterEngine.colorSpace])
     private let documents: URL
+    private var cachedPortraitData: Data?
+    private var cachedPortraitFaces: [PortraitFace] = []
     private var cachedAutoProfile: AutoToneProfile?
     private var cachedAutoCube: Data?
 
@@ -112,23 +114,39 @@ actor ImageProcessingService {
                                 milliseconds: (ProcessInfo.processInfo.systemUptime - began) * 1000)
     }
 
-    func renderPreview(_ data: Data, settings: FilterSettings, lut: CubeLUT?, autoTone: AutoToneProfile? = nil) throws -> PreviewFrame {
+    private func portraitFaces(_ data: Data, settings: PortraitSettings?) throws -> [PortraitFace] {
+        guard settings?.isActive == true else { return [] }
+        if cachedPortraitData != data {
+            let faces = try PortraitFaceDetector.detect(data)
+            cachedPortraitData = data
+            cachedPortraitFaces = faces
+        }
+        return cachedPortraitFaces
+    }
+
+    func renderPreview(_ data: Data, settings: FilterSettings, lut: CubeLUT?, autoTone: AutoToneProfile? = nil,
+                       portrait: PortraitSettings? = nil) throws -> PreviewFrame {
         guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
             throw PhotoPipelineError.message("无法读取预览画面")
         }
-        let image = try FilterEngine.apply(settings, lut: lut, to: source, autoTone: autoTone, autoCube: autoCube(for: autoTone))
+        let faces = try portraitFaces(data, settings: portrait)
+        let retouched = try PortraitRenderer.apply(source, settings: portrait, faces: faces)
+        let image = try FilterEngine.apply(settings, lut: lut, to: retouched, autoTone: autoTone, autoCube: autoCube(for: autoTone))
         guard let cgImage = context.createCGImage(image, from: image.extent, format: .RGBA8,
                                                 colorSpace: FilterEngine.colorSpace) else {
             throw PhotoPipelineError.message("无法生成滤镜预览")
         }
-        return PreviewFrame(image: cgImage)
+        return PreviewFrame(image: cgImage, portraitFaceCount: portrait?.isActive == true ? faces.count : nil)
     }
 
     func filterThumbnails(_ data: Data, settings: FilterSettings, lut: CubeLUT?,
-                          bundledLUTs: [FilterPreset: CubeLUT] = [:], autoTone: AutoToneProfile? = nil) throws -> [FilterPreset: PreviewFrame] {
+                          bundledLUTs: [FilterPreset: CubeLUT] = [:], autoTone: AutoToneProfile? = nil,
+                          portrait: PortraitSettings? = nil) throws -> [FilterPreset: PreviewFrame] {
         guard let source = CIImage(data: data, options: [.applyOrientationProperty: true]) else { return [:] }
         let scale = min(1, 160 / max(source.extent.width, source.extent.height))
-        let small = source.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let faces = try portraitFaces(data, settings: portrait)
+        let small = try PortraitRenderer.apply(source.transformed(by: CGAffineTransform(scaleX: scale, y: scale)),
+                                              settings: portrait, faces: faces)
         var results: [FilterPreset: PreviewFrame] = [:]
         for preset in FilterPreset.allCases {
             let cube = preset == .custom ? lut : bundledLUTs[preset]
@@ -223,7 +241,9 @@ actor ImageProcessingService {
         guard let image = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
             throw PhotoPipelineError.message("无法解码原尺寸 JPEG，原文件已保留")
         }
-        let filtered = try FilterEngine.apply(settings, lut: lut, to: image,
+        let faces = try portraitFaces(data, settings: look.recipe.portrait)
+        let retouched = try PortraitRenderer.apply(image, settings: look.recipe.portrait, faces: faces)
+        let filtered = try FilterEngine.apply(settings, lut: lut, to: retouched,
                                              autoTone: look.recipe.autoTone, autoCube: autoCube(for: look.recipe.autoTone))
         guard let output = context.createCGImage(filtered, from: filtered.extent.integral, format: .RGBA8,
                                                 colorSpace: FilterEngine.colorSpace) else {
@@ -260,6 +280,12 @@ actor ImageProcessingService {
                                      "exposure": settings.exposure, "width": output.width, "height": output.height,
                                      "sourceFilename": filename]
         recipe["outputColorSpace"] = "sRGB"
+        if let portrait = look.recipe.portrait {
+            recipe["portrait"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(portrait.safe))
+            recipe["portraitAlgorithmVersion"] = PortraitSettings.algorithmVersion
+            recipe["portraitFaceCount"] = faces.count
+            recipe["portraitRegionMethod"] = "Vision face/landmark exclusion + conservative skin-chroma mask"
+        }
         if let auto = look.recipe.autoTone {
             recipe["autoTone"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(auto))
             recipe["autoToneAlgorithmVersion"] = AutoToneProfile.algorithmVersion
@@ -289,8 +315,10 @@ actor ImageProcessingService {
         return ProcessedPhoto(originalURL: originalURL, filteredURL: exportURL,
                               width: output.width, height: output.height,
                               filterTitle: (settings.preset == .custom ? (lut?.title ?? "LUT") : settings.preset.title)
-                                  + (look.recipe.autoTone == nil ? "" : " · 自动"),
-                              referencePreviewURL: referenceURL, settings: settings, autoTone: look.recipe.autoTone)
+                                  + (look.recipe.autoTone == nil ? "" : " · 自动")
+                                  + (look.recipe.portrait == nil ? "" : faces.isEmpty ? " · 无人脸" : " · 人像"),
+                              referencePreviewURL: referenceURL, settings: settings, autoTone: look.recipe.autoTone,
+                              portrait: look.recipe.portrait, portraitFaceCount: faces.count)
     }
 
     func thumbnail(_ url: URL) -> PreviewFrame? {

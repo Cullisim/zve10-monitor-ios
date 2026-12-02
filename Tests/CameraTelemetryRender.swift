@@ -82,5 +82,6 @@ import UniformTypeIdentifiers
         guard CGImageDestinationFinalize(destination) else { throw PhotoPipelineError.message("Could not save combined monitor controls") }
         print("Rendered phone level: combined landscape", image.width, image.height)
         try await AutoToneVisualQA.run()
+        try await PortraitVisualQA.run()
     }
 }

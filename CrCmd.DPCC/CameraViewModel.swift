@@ -35,6 +35,16 @@ final class CameraViewModel: ObservableObject {
     }
     @Published var autoToneError: String?
     @Published var autoToneAnalysisMS: Double?
+    @Published var portraitSettings = PortraitSettings() {
+        didSet {
+            if let data = try? JSONEncoder().encode(portraitSettings.safe) { UserDefaults.standard.set(data, forKey: "portraitSettings") }
+            previewRevision += 1
+            isPreviewCurrent = false
+            lastThumbnailsAt = .distantPast
+            renderCurrentPreview()
+        }
+    }
+    @Published var portraitFaceCount: Int?
     @Published var photoSaveTracker = PhotoSaveTracker()
     @Published var libraryPermissionDenied = false
     @Published var filterSettings = FilterSettings() {
@@ -109,6 +119,8 @@ final class CameraViewModel: ObservableObject {
     private var isLiveviewBusy = false
 
     init() {
+        if let data = UserDefaults.standard.data(forKey: "portraitSettings"),
+           let settings = try? JSONDecoder().decode(PortraitSettings.self, from: data) { portraitSettings = settings.safe }
         autoToneEnabled = UserDefaults.standard.bool(forKey: "autoToneEnabled")
         if UserDefaults.standard.object(forKey: "autoToneStrength") != nil {
             autoToneStrength = AutoToneProfile.bounded(UserDefaults.standard.double(forKey: "autoToneStrength"), 0, 1)

@@ -16,7 +16,8 @@ struct FilterControls: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("滤镜与原图").font(.headline)
             AutoToneControls(viewModel: viewModel)
-            if showsPresetSelection { LiveFilterPicker(viewModel: viewModel, showsStrength: false, showsAutoTone: false) }
+            PortraitControls(viewModel: viewModel)
+            if showsPresetSelection { LiveFilterPicker(viewModel: viewModel, showsStrength: false, showsAutoTone: false, showsPortrait: false) }
             if let lut = viewModel.importedLUT, viewModel.filterSettings.preset == .custom {
                 Text(lut.title).font(.caption).foregroundStyle(.secondary)
             }
@@ -187,6 +188,10 @@ struct PhotoReview: View {
                     }
                     if let photo = viewModel.latestPhoto {
                         Text("\(photo.width) × \(photo.height) · \(photo.filterTitle)").font(.headline)
+                        if photo.portrait != nil {
+                            Text(photo.portraitFaceCount == 0 ? "未识别到可靠人脸，美颜已跳过" : "人像美颜 · 已处理 \(photo.portraitFaceCount) 张人脸")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         if let auto = photo.autoTone {
                             Text("拍摄 / 处理时的自动参数：" + auto.summary).font(.caption).foregroundStyle(.secondary)
                         }

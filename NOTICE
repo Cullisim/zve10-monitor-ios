@@ -12,6 +12,9 @@ and export, Photos saving, camera telemetry, interface rotation, phone-level
 display, automated validation and release tooling. Git history identifies
 individual modifications. It is not an official Sony, Apple or FUJIFILM app.
 
+Portrait detail-mask kernels are adapted from YUCIHighPassSkinSmoothing by
+Yu Ao (2016), under MIT; the original notice accompanies the app and source.
+
 Third-party LUTs and colour-engine source retain their own CC0-1.0 or MIT
 terms. See THIRD-PARTY-NOTICES.md and Resources/PhotoLooks.bundle for their
 original notices and file-level provenance.

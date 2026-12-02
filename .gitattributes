@@ -3,4 +3,5 @@ Resources/PhotoLooks.bundle/*.cube -text
 Resources/PhotoLooks.bundle/*.json text eol=lf
 Resources/PhotoLooks.bundle/*.txt text eol=lf
 Tools/Vendor/FujiRecipeConverter/** -text
+Tools/Vendor/YUCIHighPassSkinSmoothing/** -text
 Tools/build-fuji-luts.cjs text eol=lf

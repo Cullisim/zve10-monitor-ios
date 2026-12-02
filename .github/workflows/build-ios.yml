@@ -43,12 +43,26 @@ jobs:
       - name: Verify reproducible Fuji-style JPEG looks
         run: node Tools/build-fuji-luts.cjs --check
 
+      - name: Verify portrait attribution and test fixture
+        run: |
+          python3 - <<'PY'
+          import pathlib, hashlib, json
+          vendor = pathlib.Path('Tools/Vendor/YUCIHighPassSkinSmoothing')
+          meta = json.loads((vendor / 'PROVENANCE.json').read_text())
+          for name, expected in meta['files'].items():
+              assert hashlib.sha256((vendor / name).read_bytes()).hexdigest() == expected
+          assert (vendor / 'LICENSE').read_bytes() == pathlib.Path('Resources/PhotoLooks.bundle/YUCI-HIGH-PASS-LICENSE.txt').read_bytes()
+          assert hashlib.sha256(pathlib.Path('Tests/Fixtures/astronaut.png').read_bytes()).hexdigest() == '88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5'
+          print('PASS: pinned MIT high-pass source/notice and public-domain portrait fixture integrity')
+          PY
+
       - name: Test original-photo and filter pipeline
         run: |
           set -euo pipefail
           xcrun swiftc -swift-version 5 -parse-as-library -O \
             CrCmd.DPCC/PhotoTypes.swift \
             CrCmd.DPCC/AutoTone.swift \
+            CrCmd.DPCC/PortraitRetouching.swift \
             CrCmd.DPCC/PhotoReception.swift \
             CrCmd.DPCC/CameraTelemetry.swift \
             CrCmd.DPCC/MonitorMotionMath.swift \
@@ -60,6 +74,7 @@ jobs:
             Tests/CameraTelemetryTests.swift \
             Tests/MonitorMotionTests.swift \
             Tests/AutoToneTests.swift \
+            Tests/PortraitTests.swift \
             -o "$RUNNER_TEMP/PhotoPipelineTests"
           "$RUNNER_TEMP/PhotoPipelineTests"
 
@@ -70,6 +85,8 @@ jobs:
             CrCmd.DPCC/PhotoTypes.swift \
             CrCmd.DPCC/AutoTone.swift \
             CrCmd.DPCC/AutoTonePanel.swift \
+            CrCmd.DPCC/PortraitRetouching.swift \
+            CrCmd.DPCC/PortraitPanel.swift \
             CrCmd.DPCC/PhotoReception.swift \
             CrCmd.DPCC/CubeLUT.swift \
             CrCmd.DPCC/BundledLUTLibrary.swift \
@@ -80,6 +97,7 @@ jobs:
             CrCmd.DPCC/ImageProcessingService.swift \
             Tests/CameraTelemetryRender.swift \
             Tests/AutoToneRender.swift \
+            Tests/PortraitRender.swift \
             -o "$RUNNER_TEMP/CameraTelemetryRender"
           "$RUNNER_TEMP/CameraTelemetryRender"
 
@@ -127,7 +145,8 @@ jobs:
           assert icon[:8] == b"\x89PNG\r\n\x1a\n"
           width, height, depth, color = struct.unpack(">IIBB", icon[16:26])
           assert (width, height, depth, color) == (1024, 1024, 8, 2), "App icon must be opaque RGB 1024 square"
-          assert info["CFBundleShortVersionString"] == "1.10" and info["CFBundleVersion"] == "10"
+          assert info["CFBundleShortVersionString"] == "1.11" and info["CFBundleVersion"] == "11"
+          assert (bundle / 'YUCI-HIGH-PASS-LICENSE.txt').read_bytes() == pathlib.Path('Tools/Vendor/YUCIHighPassSkinSmoothing/LICENSE').read_bytes()
           print("Verified app metadata, icon, and 16 bundled LUTs including 8 Fuji approximations:", info["CFBundleShortVersionString"])
           PY
 

@@ -301,6 +301,7 @@ struct PhotoPipelineTests {
         let processor = ImageProcessingService(documents: folder)
         try await testPreviewConsistency(processor, library: library)
         let automatic = try await testAutoTone(processor)
+        try await testPortrait(processor)
         try await testPreviewConsistency(processor, library: library, autoTone: automatic)
         let source = try jpeg(width: 6000, height: 4000)
         let largeAnalysis = try await processor.analyzeAutoTone(source)

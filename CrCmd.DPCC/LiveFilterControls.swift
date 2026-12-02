@@ -6,13 +6,16 @@ struct LiveFilterPicker: View {
     var compact = false
     var showsStrength = true
     var showsAutoTone = true
+    var showsPortrait = true
     @State private var category = FilterCategory.fuji
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if showsAutoTone, !compact { AutoToneControls(viewModel: viewModel) }
+            if showsPortrait, !compact { PortraitControls(viewModel: viewModel) }
             HStack(spacing: 10) {
                 if showsAutoTone, compact { AutoToneControls(viewModel: viewModel, compact: true) }
+                if showsPortrait, compact { PortraitControls(viewModel: viewModel, compact: true) }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 14) {
                         ForEach(FilterCategory.allCases) { item in
@@ -98,6 +101,15 @@ struct LiveFilterPicker: View {
     }
 }
 
+struct PortraitControls: View {
+    @ObservedObject var viewModel: CameraViewModel
+    var compact = false
+    var body: some View {
+        PortraitPanel(settings: $viewModel.portraitSettings, status: viewModel.portraitStatus, compact: compact,
+                      isBusy: viewModel.isPhotoBusy || viewModel.isWaitingForPhoto)
+    }
+}
+
 struct AutoToneControls: View {
     @ObservedObject var viewModel: CameraViewModel
     var compact = false
@@ -171,6 +183,7 @@ struct PhotoReviewFlash: View {
         }
         .onChange(of: viewModel.filterSettings) { _, _ in isVisible = false }
         .onChange(of: viewModel.autoToneEnabled) { _, _ in isVisible = false }
+        .onChange(of: viewModel.portraitSettings) { _, _ in isVisible = false }
         .onChange(of: viewModel.autoToneStrength) { _, _ in isVisible = false }
         .onChange(of: viewModel.isCapturingPhoto) { _, capturing in if capturing { isVisible = false } }
         .onDisappear { hideTask?.cancel(); isVisible = false }

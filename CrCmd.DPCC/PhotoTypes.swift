@@ -119,11 +119,13 @@ nonisolated struct FilterRecipe: Sendable {
     let settings: FilterSettings
     let lut: CubeLUT?
     let autoTone: AutoToneProfile?
+    let portrait: PortraitSettings?
 
-    init(settings: FilterSettings, lut: CubeLUT?, autoTone: AutoToneProfile? = nil) {
+    init(settings: FilterSettings, lut: CubeLUT?, autoTone: AutoToneProfile? = nil, portrait: PortraitSettings? = nil) {
         self.settings = settings
         self.lut = lut
         self.autoTone = autoTone
+        self.portrait = portrait
     }
 }
 
@@ -310,6 +312,7 @@ nonisolated struct SonyPropertyRecord: Sendable {
 nonisolated struct PreviewFrame: @unchecked Sendable {
     // CGImages rendered by CIContext are immutable and safe to pass to the UI.
     let image: CGImage
+    var portraitFaceCount: Int? = nil
 }
 
 nonisolated struct ProcessedPhoto: Sendable {
@@ -321,4 +324,6 @@ nonisolated struct ProcessedPhoto: Sendable {
     let referencePreviewURL: URL?
     let settings: FilterSettings
     let autoTone: AutoToneProfile?
+    var portrait: PortraitSettings? = nil
+    var portraitFaceCount: Int = 0
 }

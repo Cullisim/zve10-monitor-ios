@@ -2,6 +2,10 @@
 
 本项目基于上游 [sohtamei/CrCmd.DPCC.ios](https://github.com/sohtamei/CrCmd.DPCC.ios) 的 `c46fc57` 二次开发。当前公开测试版为 **v1.10（构建 10）**，可从 [Releases](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.10) 下载未签名 IPA。用户已反馈初代 ZV-E10 与 iPhone 16 Pro 的 USB 监看及 v1.7 原图接收可用；新增自动优化、参数显示、旋转和手机水平仪仍需按下述步骤进行真机验证。原项目说明和许可证见仓库首页。
 
+## 1.11 人像美颜初版
+
+安装后按 [人像美颜真机检查](doc/PORTRAIT-RETOUCHING.md#真机检查) 核对。默认关闭，在滤镜栏点击 **人像** 开启；设置页可调整提亮、冷暖、红润和轻磨皮。首版主要处理面部，建议低强度检查眼眉嘴唇与脸颈颜色。自动影调与原图接收沿用 v1.10。
+
 ## 1.10 自动优化初版
 
 1. 用原 Apple 账号和 Bundle ID，通过 Sideloadly 覆盖安装 **v1.10（构建 10）**，保留已跑通的相机接收设置。

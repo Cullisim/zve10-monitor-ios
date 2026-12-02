@@ -8,9 +8,9 @@
 
 上游基础版本为 [`c46fc57`](https://github.com/sohtamei/CrCmd.DPCC.ios/tree/c46fc57b45233421c4d95ee358ae067b7d0285dc)，原始说明完整保留在 [UPSTREAM-README.md](UPSTREAM-README.md)，原 [Apache-2.0 许可证](LICENSE) 保持不变。本项目由 Cullisim 维护，是社区修改版，与 Sony、Apple、FUJIFILM 无隶属或官方背书关系。
 
-**当前公开测试版：v1.10（构建 10），增加一键自动优化初版。**
+**当前公开测试版：v1.11（构建 11），增加人像美颜初版，保留一键自动优化。**
 
-[下载安装包](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.10) · [下载对应源码](https://github.com/Cullisim/zve10-monitor-ios/archive/refs/tags/v1.10.zip) · [Windows 安装与测试](WINDOWS-TESTING.md) · [反馈问题](https://github.com/Cullisim/zve10-monitor-ios/issues)
+[下载安装包](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.11) · [下载对应源码](https://github.com/Cullisim/zve10-monitor-ios/archive/refs/tags/v1.11.zip) · [Windows 安装与测试](WINDOWS-TESTING.md) · [反馈问题](https://github.com/Cullisim/zve10-monitor-ios/issues)
 
 ## 已有功能
 
@@ -21,6 +21,7 @@
 | 完整画面 / 铺满屏幕 | 完整画面保留取景范围；铺满屏幕会裁切边缘 |
 | 实时滤镜 | 点击滤镜缩略图即可预览，可调强度与处理曝光 |
 | 一键自动优化 | 小图估计曝光与影调，拍照锁定参数并用于原尺寸 JPEG；默认关闭，支持强度调节 |
+| 人像美颜初版 | 默认关闭；面部提亮、冷暖、红润及轻磨皮，保护眼眉嘴唇，无可靠人脸时跳过 |
 | 内置 LUT | 16 个内置 LUT，含 8 个富士风格近似预设；共 23 个预设选项，含原色与自定义入口 |
 | 导入滤镜与照片 | 支持标准 2–64 点三维 `.cube` LUT，以及手动导入 JPEG |
 | 原尺寸 JPEG 处理 | 接收相机原图，保留原始文件与照片像素尺寸，输出 sRGB JPEG |
@@ -32,6 +33,8 @@ App 快门会锁定当时显示的滤镜与自动优化配方，接收到的原�
 
 v1.10 可点滤镜分类左侧的 **自动** 开启影调优化；设置页可调强度。初版保持相机白平衡，保守调整曝光、黑白层次、阴影和高光。它是独立实现，效果不保证与 Lightroom Auto 相同。使用与性能边界见 [自动优化说明](doc/AUTO-TONE.md)。
 
+v1.11 可在滤镜栏点 **人像** 开启局部处理，设置页可调强度。首版主要处理面部；详见 [人像美颜说明、开源来源与真机检查](doc/PORTRAIT-RETOUCHING.md)。
+
 ## 设备与验证范围
 
 - 当前工程最低系统要求为 **iOS / iPadOS 26.2**，已使用 Xcode 26.3 编译 iPhone Release 包。
@@ -42,7 +45,7 @@ v1.10 可点滤镜分类左侧的 **自动** 开启影调优化；设置页可�
 
 ## 下载与安装
 
-前往 [v1.10 Releases](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.10)，下载 `ZVE10Monitor-v1.10-unsigned.ipa`。同页提供源码 ZIP、构建记录、许可证说明和 `SHA256SUMS.txt`；[v1.9](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.9) 保留供对照。
+前往 [v1.11 Releases](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.11)，下载 `ZVE10Monitor-v1.11-unsigned.ipa`。同页提供源码 ZIP、构建记录、许可证说明和 `SHA256SUMS.txt`；[v1.9](https://github.com/Cullisim/zve10-monitor-ios/releases/tag/v1.9) 保留供对照。
 
 IPA 是**未签名安装包**，需要自行签名安装。Windows 用户可参考 [Sideloadly 官方网站](https://sideloadly.io/) 和本仓库的 [Windows 指引](WINDOWS-TESTING.md)；Mac 用户可通过 Xcode 选择自己的开发团队后编译安装。更新现有安装时，使用原来的 Apple 账号与 Bundle ID。
 
