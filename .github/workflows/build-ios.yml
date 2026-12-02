@@ -17,10 +17,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    # Use the available macOS 15 pool; Xcode 26.3 includes the required iOS 26.2 SDK.
-    runs-on: macos-15
+    # Alternate hosted pool, retaining the tested Xcode 26.3 / iOS 26.2 SDK.
+    runs-on: macos-26
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 30
